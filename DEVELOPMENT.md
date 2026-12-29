@@ -40,7 +40,7 @@ The default address is loopback. No public deployment, matchmaking service, exte
 
 ## Render deployment
 
-[Create the Render Blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Ragav-K/nightfall-hidden-truth) with access to the private repository. The included `render.yaml` configures one free Node web service. It serves the client and Socket.IO on the same port. Check `/health` and open the service URL to create a room. Share this HTTPS link with phone players. Free services can sleep after 15 minutes of inactivity and use temporary storage. Restarts end active rooms and can erase SQLite history. See [Render free services](https://render.com/docs/free).
+[Create the Render Blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Ragav-K/Nightfall) from the public [Nightfall repository](https://github.com/Ragav-K/Nightfall). The included `render.yaml` configures one free Node web service. It serves the client and Socket.IO on the same port. Check `/health` and open the service URL to create a room. Share this HTTPS link with phone players. Free services can sleep after 15 minutes of inactivity and use temporary storage. Restarts end active rooms and can erase SQLite history. See [Render free services](https://render.com/docs/free).
 
 ## Controls
 
