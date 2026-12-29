@@ -16,7 +16,10 @@ Choose one of 12 survivors under **Character**. Clothing and equipment are cosme
 
 ## How to win
 
-**Survivors** win by voting out every Mafia member. Check CCTV, search for clues, protect allies and compare stories. Completing the four hospital tasks recharges flashlights.
+**Survivors** win by voting out every Mafia member. Check CCTV, search for clues, protect allies and compare stories. Completing all six hospital tasks recharges flashlights.
+
+- **South wing** — Enter Imaging from Security to recover the CT scan. Follow the teal stripes through Recovery to Dispatch and check the log by the Triage entrance.
+- **Basement** — Follow the yellow stripes from the Boiler room through Laundry to restart the drainage pumps. The maintenance shaft in the Pump room leads back to Dispatch and works in both directions.
 
 **Mafia** win when their side equals or outnumbers the other living players. Isolate targets, use hiding spots and deflect suspicion during discussion. A tied vote or a winning skip spares everyone.
 

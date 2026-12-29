@@ -10,7 +10,7 @@ export function elevation(x:number,z:number){
 }
 function signs(scene:T.Scene,b:Painter,signs:Sign[]){
   const canvas=document.createElement('canvas')
-  canvas.width=1536;canvas.height=1024
+  canvas.width=1536;canvas.height=128*Math.ceil(signs.length/3)
   const ctx=canvas.getContext('2d')!
   const positions:number[]=[],uv:number[]=[],indices:number[]=[]
   for(const [index,sign] of signs.entries()){
@@ -40,7 +40,7 @@ function signs(scene:T.Scene,b:Painter,signs:Sign[]){
     const next=positions.length/3
     for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
       positions.push(sign.x+Math.cos(yaw)*i*w*.5+Math.sin(yaw)*.081,Y+j*h*.5,sign.z-Math.sin(yaw)*i*w*.5+Math.cos(yaw)*.081)
-      uv.push((x+(i===1?511:1))/1536,1-(y+(j===1?1:127))/1024)
+      uv.push((x+(i===1?511:1))/1536,1-(y+(j===1?1:127))/canvas.height)
     }
     indices.push(next,next+1,next+2,next,next+2,next+3)
   }
@@ -103,10 +103,10 @@ function effects(scene:T.Scene,map:GameMap){
 
 function architecture(b:Painter,map:GameMap){
   // Ground floor, split-level service stair and basement
-  b.box(0,-.1,6,42,.2,42,0x9da89f,2)
-  b.box(0,3.53,6,42,.17,42,0x9aa5a0,3)
-  b.box(0,-2.5,-21,42,.2,12,0x666960,2)
-  b.box(0,1.13,-23.5,42,.17,7,0x757b75,3)
+  b.box(0,-.1,11,42,.2,52,0x9da89f,2)
+  b.box(0,3.53,11,42,.17,52,0x9aa5a0,3)
+  b.box(0,-2.5,-26,42,.2,22,0x666960,2)
+  b.box(0,1.13,-28.5,42,.17,17,0x757b75,3)
   for(const side of [-1,1])b.box(side*12,1.13,-17.5,18,.17,5,0x757b75,3)
   for(let i=0;i<16;i++){
     const z=-15-(i+.5)*5/16,y=-(i+1)*.15
@@ -131,6 +131,29 @@ function architecture(b:Painter,map:GameMap){
         b.box(0,floor+.97,0,w,.036,d+.139,0x89958a)
       }
     })
+  }
+  // Scanner gantry and illuminated bore facing the gurney.
+  b.at(-16,0,34.8,0,()=>{
+    b.box(0,.35,0,3,.7,1.28,trim)
+    for(let i=0;i<32;i++){
+      const angle=i*Math.PI/16
+      for(const [r,w,h,d,color,finish] of [[1.1,.29,.76,1.21,0xd2dbce,0],[.77,.17,.07,1.26,0x5fe4dd,4]]){
+        b.box(-r*Math.sin(angle),1.5+r*Math.cos(angle),0,w,h,d,color,finish,0,0,angle)
+      }
+    }
+    b.box(1.13,1.5,-.62,.4,.56,.05,trim)
+    b.box(1.13,1.6,-.66,.29,.22,.03,0x62bec8,4)
+  })
+  for(const x of [12,16,19]){
+    b.cyl(x,-.8,-34.5,2.32,3.2,2.32,0x87432f,1)
+    for(const y of [-2.2,-1.45,-.35,.64])b.cyl(x,y,-34.5,2.48,.13,2.48,metal)
+    b.cyl(x,-.84,-33.32,.43,.17,.43,0xe7dcb9,0,0,E)
+    b.box(x,-.8,-33.21,.025,.21,.024,trim,0,0,0,-.6)
+  }
+  for(const side of [-1,1]){
+    b.box(0,.007,32+side*1.1,26,.01,.1,0x318787)
+    b.box(0,-2.393,-32+side*1.1,32,.01,.1,0xd99632)
+    b.cyl(0,.71,-32+side*.65,.22,40,.22,0x994a30,1,0,0,E)
   }
   // Five-bay route markings on the floor.
   for(const s of [-1,1]){

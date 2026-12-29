@@ -37,6 +37,15 @@ test('all hospital rooms and interactions are reachable, with no invalid geometr
   assert.deepEqual(map.objects.filter(o=>!opened.available.has(o.id)).map(o=>o.name),[])
   assert.deepEqual(map.rooms.filter(r=>!opened.rooms.has(r.name)).map(r=>r.name),[])
 })
+test('new wings have four clear entrances and solid scanner and boiler casings',()=>{
+  const map=MapManager.get('hospital')!
+  for(const [x,z] of [[-14,27],[16.5,27],[0,-27],[9,-27]]){
+    const end=move(map,{x,z:z-1},0,2,[])
+    assert.ok(Math.abs(end.z-z-1)<.001,`blocked entrance at ${x}, ${z}`)
+  }
+  for(const [x,z] of [[-16,34.8],[12,-34.5],[16,-34.5],[19,-34.5]])
+    assert.equal(walkable(map,{x,z},[]),false)
+})
 test('the public catalog lists four future locations without registering playable geometry',()=>{
   const list=MapManager.list()
   assert.equal(list.filter(m=>!m.available).length,4)

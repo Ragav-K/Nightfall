@@ -66,7 +66,9 @@ Open **Character** to preview any of the twelve survivors. Drag the model or foc
 
 ## Match rules
 
-After a seven-second private reveal, explore the hospital at night. The flashlight drains while switched on. The four objectives reset CCTV, restore oxygen, analyse a blood sample and restore backup power. Finishing all four recharges the living players' lights. The brass key in Security opens the records vault and morgue. Two pairs of service hatches link distant rooms. Read the admission ledger at the reception desk, compare documents and check the security feeds. CCTV provides recent sightings, not live video.
+After a seven-second private reveal, explore the hospital at night. The flashlight drains while switched on. Reset CCTV, restore oxygen, analyse a blood sample, restore backup power, recover the CT scan and restart the drainage pumps. Finishing all six recharges the living players' lights. The brass key in Security opens the records vault and morgue. Three pairs of service hatches link distant rooms. Read the admission ledger at the reception desk, compare documents and check the security feeds. CCTV shows recent sightings.
+
+The hospital spans 42 × 74 metres. The south wing occupies z = 27 to 37 and the basement extension occupies z = −37 to −27. Keep the scanner and boiler footprints in `shared/hospital.ts` aligned with their meshes in `src/world/hospital.ts`.
 
 Nearby chat reaches eight metres. Mafia have a private channel. Mafia attacks, Detective checks and Journalist sightings require a visible target within three metres. Doctors prevent attacks and Bodyguards can intercept them at the cost of their own lives. A Hacker can review camera records remotely. A Traitor knows Mafia teammates and counts for parity. Ability uses reset each night. Hidden players are concealed from other clients until they leave or a Mafia inspection succeeds.
 

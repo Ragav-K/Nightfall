@@ -3,7 +3,7 @@ import type {GameMap,MapObject,Model,Rect} from './maps'
 export const hospital:GameMap={
   id:'hospital', name:'Abandoned Hospital', description:'The wards went dark at 02:13. Restore the emergency systems and piece together what happened before the next blackout.',
   thumbnail:'/hospital.webp',difficulty:'Moderate',recommended:'4–12',available:true,
-  locations:['Patient wards','Operating theatre','Morgue'],width:42,depth:54,
+  locations:['Patient wards','Operating theatre','Morgue'],width:42,depth:74,
   spawns:[[-1.8,20],[1.8,20],[-.6,20],[.6,20],[-1.8,22],[1.8,22],[-.6,22],[.6,22],[-1.8,24],[1.8,24],[-.6,24],[.6,24]].map(([x,z])=>({x,z})),
   meeting:{x:0,z:22},
   rooms:[], walls:[], wallTrim:.07, obstacles:[], props:[], objects:[],signs:[],
@@ -44,7 +44,9 @@ function vertical(x:number,z1:number,z2:number,at:number){
   wall(x,(z1+at-1.4)/2,.24,at-1.4-z1)
   wall(x,(z2+at+1.4)/2,.24,z2-at-1.4)
 }
-wall(0,27,42,.3);wall(0,-27,42,.3)
+wall(0,37,42,.3);wall(0,-37,42,.3)
+horizontal(27,-21,21,[-14,16.5])
+horizontal(-27,-21,21,[0,9])
 room('Reception',-9,15,9,27)
 room('Security',-21,15,-9,27)
 room('Triage',9,15,21,27)
@@ -56,7 +58,7 @@ room('Morgue',-21,-27,-3,-15)
 room('Generator room',3,-27,21,-15)
 for(const i of [-1,1]){
   const west=i<0,front=west?E:W
-  wall(i*21,0,.3,54)
+  wall(i*21,0,.3,74)
   horizontal(15,west?-21:3,west?-3:21,[i*16])
   horizontal(2.5,west?-21:3,west?-3:21,[i*16,i*7.5])
   horizontal(-2.5,west?-21:3,west?-3:21,west?[-7.5]:[7.5,16])
@@ -217,3 +219,57 @@ for(const [x,z] of [[-4,20],[4,21],[0,25],[0,15],[0,9],[0,3],[0,-4],[0,-10],[0,-
   const i=map.lighting.lamps.length
   map.lighting.lamps.push({x,z,red:[2,5,8,9,13,17,20,23,25,29,32,35].includes(i),flicker:i%5===0||i===4,yaw:i%2?S:E,off:i%8===3&&i>5})
 }
+
+// Two cross-routes around the original wards, joined by a maintenance shaft.
+for(const side of [-1,1]){
+  vertical(side*7,27,37,32)
+  vertical(side*7,-37,-27,-32)
+}
+room('Imaging',-21,27,-7,37)
+room('Recovery',-7,27,7,37)
+room('Dispatch',7,27,21,37)
+room('Pump room',-21,-37,-7,-27)
+room('Laundry',-7,-37,7,-27)
+room('Boiler room',7,-37,21,-27)
+sign('IMAGING','CT   /   RECOVERY',-14,27,N)
+sign('DISPATCH','AMBULANCE BAY',16.5,27,N)
+sign('SECURITY','CCTV',-14,27,S)
+sign('TRIAGE','ADMISSIONS',16.5,27,S)
+sign('RECOVERY','OBSERVATION',-7,32,W)
+sign('RECOVERY','OBSERVATION',7,32,E)
+sign('LAUNDRY','←   PUMPS   /   BOILERS   →',0,-27,S)
+sign('STAIRS','MAIN WARDS',0,-27,N)
+sign('BOILERS','HIGH PRESSURE',9,-27,S,2.68,true)
+sign('PUMPS','DRAINAGE',-7,-32,E)
+sign('POWER','GENERATOR ROOM',9,-27,N)
+solid(-16,34.8,3.1,1.3,3)
+prop('gurney',-16,32.8,N,1,2.5)
+prop('station',-10,36.2,N,3,1,['task','scan','Recover CT scan','The last scan is back online.'])
+hide('locker',-19,27.8,S)
+for(const x of [-4,0,4]){
+  hide('bed',x,35,N)
+  prop('stretcher',x,29,S,1.1,2.5)
+}
+prop('desk',10,28,S,3,1.1,['clue','manifest','Dispatch log','02:11 — A stretcher left Imaging for Bay 3. No ambulance was called.'])
+prop('crate',14,33,N,2,2)
+prop('crate',16.2,33,N,2,2)
+hide('cupboard',19,36.2,N)
+prop('bench',10,36,N,3,.9)
+prop('vent',20.5,30,W,1.55,.44,['passage','duct-e','Maintenance shaft','Descend to the pump room.',-19,-32])
+prop('vent',-20.5,-32,E,1.55,.44,['passage','duct-f','Maintenance shaft','Climb up to Dispatch.',19,30])
+prop('panel',-14,-36.3,S,2.5,.9,['task','pumps','Restart drainage pumps','The basement drains are clear.'])
+for(const x of [-17,-12])prop('generator',x,-29.5,N,3.3,3)
+hide('locker',-9,-36,S)
+prop('sink',-4,-36.2,S,4,1)
+prop('shelf',4,-35,N,4.4,1)
+prop('cart',-3,-30,S,1,.7)
+hide('cupboard',4,-28,N)
+prop('cart',2,-32,N,1,.7,['clue','linen','Laundry tag','A sheet marked Bay 3 is caught in the wheels. The hem is soaked in boiler oil.'])
+for(const x of [12,16,19])solid(x,-34.5,2.6,2.6,.95)
+hide('desk',17,-28,S)
+prop('crate',13,-30,N,2,2)
+for(const z of [-32,32]){
+  for(const x of [-17,-10,-4,4,10,17])
+    map.lighting.lamps.push({x,z,red:z<0&&Math.abs(x)>12,flicker:x===10,yaw:E,off:false})
+}
+map.audio.sources.push({x:-14,z:-33,sound:'drip'},{x:-16,z:35,sound:'ventilator'})
