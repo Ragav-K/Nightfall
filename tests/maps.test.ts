@@ -1,3 +1,5 @@
+import {landmarks} from '../shared/locations'
+import {navigate} from '../server/navigation'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MapManager,canSee,walkable,move,distance,type GameMap,type Point} from '../shared/maps'
@@ -52,6 +54,17 @@ for(const id of ['school','mansion','facility','prison'])test(id+' supports a fu
   assert.equal(map.spawns.length,12)
   for(const p of map.spawns)assert.ok(walkable(map,p,[]))
   for(const o of map.objects)if(o.target)assert.ok(walkable(map,o.target,[]),o.id)
+  const doors=map.objects.filter(o=>o.kind==='door').map(o=>o.id)
+  for(const fixture of landmarks(map)){
+    assert.ok(!walkable(map,fixture,doors),fixture.kind)
+    for(const p of map.props)assert.ok(Math.abs(p.x-fixture.x)>=(fixture.w+p.w)/2||
+      Math.abs(p.z-fixture.z)>=(fixture.d+p.d)/2,fixture.kind+' overlaps '+p.model)
+  }
+  assert.equal(map.objects.filter(o=>o.kind==='passage').length,4)
+  for(const goal of map.objects){
+    const path=navigate(map,map.spawns[0],goal,doors)
+    assert.ok(distance(path.at(-1)??map.spawns[0],goal)<=2.2,'bot route to '+goal.id)
+  }
   const free=map.objects.filter(o=>o.kind==='door'&&!o.requires).map(o=>o.id)
   const closed=flood(map,free)
   assert.ok(closed.available.has('access'))

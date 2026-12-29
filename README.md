@@ -10,13 +10,13 @@ A browser-based social deduction game for **4–12 players**. Explore five locat
 
 The host can open **Select location** in the lobby, choose a map and press **Select map** before starting. All five support 4–12 players, including bots.
 
-| Map | Tasks | Key location | Shortcut |
+| Map | Tasks | Key location | Shortcuts |
 | --- | ---: | --- | --- |
 | Abandoned Hospital | 6 | Security | Dispatch ↔ Pump room, plus two other routes |
-| Demolished School | 4 | Staff room | Canteen ↔ Workshop |
-| Haunted Mansion | 4 | Study | Conservatory ↔ Tunnels |
-| Underground Research Facility | 6 | Control room | Freight lift ↔ Server room |
-| Abandoned Prison | 5 | Guard room | Cell blocks ↔ Transport |
+| Demolished School | 5 | Staff room | Canteen ↔ Workshop, Science lab ↔ Equipment store |
+| Haunted Mansion | 5 | Study | Conservatory ↔ Tunnels, Library ↔ Chapel |
+| Underground Research Facility | 7 | Control room | Freight lift ↔ Server room, Airlock ↔ Observation |
+| Abandoned Prison | 6 | Guard room | Cell blocks ↔ Transport, Infirmary ↔ Weights room |
 
 ## Start a match
 

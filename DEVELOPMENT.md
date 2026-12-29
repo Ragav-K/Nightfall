@@ -144,7 +144,7 @@ Browser checks use Playwright and a built `dist/`. They start temporary loopback
 
 ## Remaining work
 
-- The four additional locations use floor plans in `shared/locations.ts` and rendering in `src/world/interior.ts`. Each room occupies a 12 m square. Test connectivity with `npm test` and run `npm run build` followed by `npm run test:locations` to verify lobby selection and movement.
+- The four additional locations use floor plans in `shared/locations.ts` and rendering in `src/world/interior.ts`. Each room occupies a 12 m square. `landmarks()` in `shared/locations.ts` supplies placements for both collision bounds and the instanced models in `src/world/landmarks.ts`. Keep the fixture list in room order. Test connectivity with `npm test` and run `npm run build` followed by `npm run test:locations` to verify lobby selection and movement.
 - The game has environmental and interface effects. The generated instrumental score could not be downloaded and is absent. Voice chat is deferred.
 - Bespoke concealment poses and stronger bot strategy remain future work. Bots use simple movement, target selection and canned discussions.
 - Verify performance with twelve human clients on different devices, long sessions, high latency and packet loss. Moderation, persistent authentication and further abuse testing remain future deployment work.
