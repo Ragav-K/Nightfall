@@ -65,7 +65,7 @@ test('independent live clients create, join, synchronize, resume private roles a
     assert.equal(seat.code,code)
     action(b,{type:'settings',settings:{night:66}})
     assert.match(await awaitEvent<string>(b,'notice',() => true),/host/)
-    action(a,{type:'settings',settings:{map:'school'}})
+    action(a,{type:'settings',settings:{map:'unknown'}})
     assert.match(await awaitEvent<string>(a,'notice',() => true),/unavailable/)
     action(a,{type:'settings',settings:{night:27}})
     for (const [name,s] of [['C',c],['D',d]] as const) {

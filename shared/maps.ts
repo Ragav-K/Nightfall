@@ -1,3 +1,4 @@
+import {buildLocation} from './locations'
 import { hospital } from './hospital'
 
 /** World units are metres. Rectangles use centre coordinates, with north at -Z. */
@@ -41,21 +42,21 @@ export interface GameMap extends MapInfo {
 const expansions:MapInfo[] = [
   {id:'school', name:'Demolished School', description:'A fractured campus. Follow vanished students through collapsed classrooms and forgotten service corridors.',
     difficulty:'Moderate',recommended:'6–10',locations:['Auditorium','Library','Science lab']},
-  {id:'mansion', name:'Haunted Mansion', description:'The house keeps its own records. Search the estate for concealed stairs and locked family archives.',
+  {id:'mansion', name:'Haunted Mansion', description:'The house keeps its own records. Search the estate for hidden passages and locked family archives.',
     difficulty:'Hard',recommended:'4–8',locations:['Grand entrance','Attic','Tunnels']},
-  {id:'facility', name:'Underground Research Facility', description:'Follow the trail of a failed experiment beneath a sealed complex, where every blackout changes the route.',
+  {id:'facility', name:'Underground Research Facility', description:'Follow the trail of a failed experiment beneath a sealed complex, where a stolen badge can open containment.',
     difficulty:'Expert',recommended:'8–12',locations:['Control room','Testing chambers','Server room']},
   {id:'prison', name:'Abandoned Prison', description:'Search the cell blocks and exercise yard for guard keys and a way into the old escape tunnels.',
     difficulty:'Hard',recommended:'6–12',locations:['Cell blocks','Yard','Guard room']},
-].map(info=>({...info,available:false,thumbnail:'/'+info.id+'.webp'}))
+].map(info=>({...info,available:true,thumbnail:'/'+info.id+'.webp'}))
 
 /** Only registered playable definitions are loadable by the server. */
 export class MapManager {
-  private static readonly maps=new Map<string,GameMap>([[hospital.id,hospital]])
+  private static readonly maps=new Map<string,GameMap>([hospital,...expansions.map(buildLocation)].map(m=>[m.id,m]))
   static get(id:string):GameMap|undefined { return this.maps.get(id) }
   static list():MapInfo[] {
     return [...this.maps.values()].map(({id,name,description,thumbnail,difficulty,recommended,locations,available})=>
-      ({id,name,description,thumbnail,difficulty,recommended,locations,available})).concat(expansions)
+      ({id,name,description,thumbnail,difficulty,recommended,locations,available}))
   }
 }
 export function distance(a:Point,b:Point){ return Math.hypot(b.x-a.x,b.z-a.z) }

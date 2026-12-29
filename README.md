@@ -2,9 +2,21 @@
 
 **[Play Nightfall](https://play-nightfall.onrender.com)** · [Controls](#controls) · [Run locally](#run-locally) · [Development guide](DEVELOPMENT.md)
 
-A browser-based social deduction game for **4–12 players**. Explore the Abandoned Hospital at night, compare evidence at dawn and vote on whom to trust. Friends can play together on phones and computers. Bots can fill empty seats.
+A browser-based social deduction game for **4–12 players**. Explore five locations at night, compare evidence at dawn and vote on whom to trust. Friends can play together on phones and computers. Bots can fill empty seats.
 
 ![A detective exploring the hospital reception with other survivors and touch controls](docs/hospital.jpg)
+
+## Choose a location
+
+The host can open **Select location** in the lobby, choose a map and press **Select map** before starting. All five support 4–12 players, including bots.
+
+| Map | Tasks | Key location | Shortcut |
+| --- | ---: | --- | --- |
+| Abandoned Hospital | 6 | Security | Dispatch ↔ Pump room, plus two other routes |
+| Demolished School | 4 | Staff room | Canteen ↔ Workshop |
+| Haunted Mansion | 4 | Study | Conservatory ↔ Tunnels |
+| Underground Research Facility | 6 | Control room | Freight lift ↔ Server room |
+| Abandoned Prison | 5 | Guard room | Cell blocks ↔ Transport |
 
 ## Start a match
 
@@ -16,7 +28,7 @@ Choose one of 12 survivors under **Character**. Clothing and equipment are cosme
 
 ## How to win
 
-**Survivors** win by voting out every Mafia member. Check CCTV, search for clues, protect allies and compare stories. Completing all six hospital tasks recharges flashlights.
+**Survivors** win by voting out every Mafia member. Check CCTV, search for clues, protect allies and compare stories. Completing every task on the map recharges flashlights.
 
 - **South wing** — Enter Imaging from Security to recover the CT scan. Follow the teal stripes through Recovery to Dispatch and check the log by the Triage entrance.
 - **Basement** — Follow the yellow stripes from the Boiler room through Laundry to restart the drainage pumps. The maintenance shaft in the Pump room leads back to Dispatch and works in both directions.
@@ -73,6 +85,7 @@ Run `npm test` for rules, networking, character animation and collision tests. R
 | `npm run test:browser` | Four browser clients, role privacy, reconnection, voting and rematch |
 | `npm run test:mobile` | Touch input, phone layouts and orientation changes |
 | `npm run test:controls` | A 12-seat room, movement, hiding and evidence |
+| `npm run test:locations` | Select, load and walk through all four expansion maps after building |
 | `npm run test:appearance` | Character close-ups and movement previews |
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for browser setup, map authoring and planned features. Abandoned Hospital is playable. The other four locations are previews.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for browser setup, map authoring and planned features.

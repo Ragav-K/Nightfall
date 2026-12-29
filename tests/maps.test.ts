@@ -46,9 +46,19 @@ test('new wings have four clear entrances and solid scanner and boiler casings',
   for(const [x,z] of [[-16,34.8],[12,-34.5],[16,-34.5],[19,-34.5]])
     assert.equal(walkable(map,{x,z},[]),false)
 })
-test('the public catalog lists four future locations without registering playable geometry',()=>{
-  const list=MapManager.list()
-  assert.equal(list.filter(m=>!m.available).length,4)
-  for(const m of list)assert.equal(Boolean(MapManager.get(m.id)),m.available)
+for(const id of ['school','mansion','facility','prison'])test(id+' supports a full room and reachable objectives',()=>{
+  const map=MapManager.get(id)!
+  assert.ok(map.available)
+  assert.equal(map.spawns.length,12)
+  for(const p of map.spawns)assert.ok(walkable(map,p,[]))
+  for(const o of map.objects)if(o.target)assert.ok(walkable(map,o.target,[]),o.id)
+  const free=map.objects.filter(o=>o.kind==='door'&&!o.requires).map(o=>o.id)
+  const closed=flood(map,free)
+  assert.ok(closed.available.has('access'))
+  assert.ok(!closed.rooms.has(map.restricted[0]))
+  const open=flood(map,map.objects.filter(o=>o.kind==='door').map(o=>o.id))
+  assert.deepEqual(map.rooms.filter(r=>!open.rooms.has(r.name)),[])
+  assert.deepEqual(map.objects.filter(o=>!open.available.has(o.id)),[])
+  assert.equal(new Set(map.objects.map(o=>o.id)).size,map.objects.length)
 })
 

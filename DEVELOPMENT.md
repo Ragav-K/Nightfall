@@ -120,7 +120,7 @@ The shared solver sweeps a disc of radius 0.45 m along the movement path. It sto
 2. Supply the environment drawing, floor elevation and moving door functions in `src/world/`. Register them under the environment ID in `World.tsx`. The current hospital has instanced models and a stair-connected lower level. Expansion locations need their own geometry and artwork.
 3. Add appropriate effects for new audio source types and any environmental task effects. Common tasks, doors, clues, access checks, CCTV, hiding and phase logic already use shared definitions.
 4. Extend the traversal and browser tests. Check positive dimensions, every spawn, both sides of passages, access before and after collecting keys, sight lines, audio and server synchronization.
-5. Register the finished definition in `MapManager` and remove its preview-only entry. Only entries in the playable registry are accepted by the server. The four expansion previews are intentionally unavailable.
+5. Register the finished definition in `MapManager` and remove its preview-only entry. Only entries in the playable registry are accepted by the server.
 
 ## Verification
 
@@ -144,7 +144,7 @@ Browser checks use Playwright and a built `dist/`. They start temporary loopback
 
 ## Remaining work
 
-- First release content is the Abandoned Hospital. Demolished School, Haunted Mansion, Underground Research Facility and Abandoned Prison have artwork and descriptions only. Each needs an original layout, interactions and playtests.
+- The four additional locations use floor plans in `shared/locations.ts` and rendering in `src/world/interior.ts`. Each room occupies a 12 m square. Test connectivity with `npm test` and run `npm run build` followed by `npm run test:locations` to verify lobby selection and movement.
 - The game has environmental and interface effects. The generated instrumental score could not be downloaded and is absent. Voice chat is deferred.
 - Bespoke concealment poses and stronger bot strategy remain future work. Bots use simple movement, target selection and canned discussions.
 - Verify performance with twelve human clients on different devices, long sessions, high latency and packet loss. Moderation, persistent authentication and further abuse testing remain future deployment work.

@@ -169,7 +169,7 @@ export function Panels({panel,show,state,profile,save,prefs,settings,roomCode,re
       </>}
       {panel==='guide'&&<Guide/>}
       {panel==='credits'&&<div className="nf-copy"><h3>Nightfall — The Hidden Truth</h3>
-        <p>Version 0.1.0 · Abandoned Hospital</p>
+        <p>Version 0.1.0 · Five locations</p>
         <p>Design and development with OpenAI Codex. Original environment art and character portraits created with OpenAI image generation.</p>
         <p>Built with Three.js, React, Vite, Express and Socket.IO. Icons by Lucide. Type set in Anton, Barlow Condensed, IBM Plex Mono and Inter.</p>
       </div>}
@@ -188,7 +188,7 @@ function Guide(){
     <p>Choose <b>Play</b> to practice with bots. To play with friends, create a private room and share its code. Start with 4–12 players.</p>
     <h3>Survive the night</h3>
     <p className="nf-touch-help">Drag the left stick to move and push to its edge to sprint. Drag the right stick to look. Tap the prompts to interact, or the location to open your map.</p>
-    <p>Keep your role secret. Find records, complete hospital tasks and remember who you see. Lockers offer cover, but Mafia can inspect them. Use your ability once each night.</p>
+    <p>Keep your role secret. Find records, complete tasks and remember who you see. Lockers offer cover, but Mafia can inspect them. Use your ability once each night.</p>
     <h3>Make your case</h3>
     <p>At dawn, compare sightings and cast a secret ballot. A tie spares everyone. Survivors win by removing all Mafia. Mafia win at equal numbers, counting any living Traitor on their side.</p>
     <details><summary>Role guide <ChevronDown size={16}/></summary>

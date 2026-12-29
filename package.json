@@ -5,6 +5,7 @@
     "start":"tsx server/index.ts --production", "test":"tsx --test tests/*.test.ts",
     "check":"tsc --noEmit", "test:browser":"node --import tsx tests/browser.mjs",
     "test:appearance":"node --import tsx tests/appearance.mjs",
+    "test:locations":"node --import tsx tests/locations.mjs",
     "test:mobile":"node --import tsx tests/mobile.mjs",
     "test:controls":"node --import tsx tests/controls.mjs"
   },

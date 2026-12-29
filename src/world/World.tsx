@@ -1,3 +1,4 @@
+import {drawInterior} from './interior'
 import {useEffect,useRef} from 'react'
 import * as T from 'three'
 import {MapManager,canSee,distance,type GameMap} from '../../shared/maps'
@@ -18,6 +19,7 @@ interface Props {
 }
 // Environment-specific geometry, terrain and animated fixtures. No room layout lives in the controller.
 const environments:Record<string,{draw:typeof drawHospital;floor:typeof elevation;door:typeof drawDoor}>={
+  interior:{draw:drawInterior,floor:()=>0,door:(b,o,t)=>drawDoor(b,o,t,0)},
   hospital:{draw:drawHospital,floor:elevation,door:drawDoor}
 }
 
@@ -288,7 +290,7 @@ export function World(props:Props){
     try{return mount(root.current!,MapManager.get(id)!,()=>latest.current,touch)}
     catch(error){
       console.error(error)
-      latest.current.onError('Unable to load the hospital. Enable WebGL 2 and hardware acceleration, then reload.')
+      latest.current.onError('Unable to load this location. Enable WebGL 2 and hardware acceleration, then reload.')
     }
   },[id,props.quality])
   const me=props.state.players.find(p=>p.id===props.state.me)

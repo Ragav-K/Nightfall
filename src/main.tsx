@@ -108,7 +108,7 @@ function App(){
     {!state?<Menu {...{profile,show,connected,pending,muted}} silent={prefs.muted||!prefs.volume}
         create={practice=>send({type:'create',profile,practice})}/>:
       state.phase==='lobby'?<Lobby {...{state,send,show,tell,leave}}/>:
-      <Suspense fallback={<div className="nf-loading">Entering the hospital…</div>}>
+      <Suspense fallback={<div className="nf-loading">Entering the map…</div>}>
         {!fault&&state.phase!=='results'&&<World state={state} send={send} paused={paused||blocked}
           quality={prefs.quality} reduced={prefs.reduced} sensitivity={prefs.sensitivity} onError={fail}/>}
         {fault&&<div className="nf-loading"><TriangleAlert/>{fault}<button className="nf-btn" onClick={leave}>Leave match</button></div>}

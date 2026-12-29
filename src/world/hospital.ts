@@ -8,14 +8,14 @@ const trim=0x263f40,enamel=0x71918a,plaster=0xc8ccb8,metal=0x6c7972
 export function elevation(x:number,z:number){
   return Math.abs(x)<3?Math.min(0,Math.max(-2.4,(z+15)*.48)):z<-15?-2.4:0
 }
-function signs(scene:T.Scene,b:Painter,signs:Sign[]){
+export function signs(scene:T.Scene,b:Painter,signs:Sign[],floor=elevation){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=128*Math.ceil(signs.length/3)
   const ctx=canvas.getContext('2d')!
   const positions:number[]=[],uv:number[]=[],indices:number[]=[]
   for(const [index,sign] of signs.entries()){
     const x=(index%3)*512,y=Math.floor(index/3)*128
-    const base=elevation(sign.x,sign.z)
+    const base=floor(sign.x,sign.z)
     const {yaw,heading,sub,red}=sign
     ctx.fillStyle=red?'#7e201c':'#124145'
     ctx.fillRect(x,y,512,128)
@@ -55,7 +55,7 @@ function signs(scene:T.Scene,b:Painter,signs:Sign[]){
 }
 
 // Glows and motes are depth-tested. A wall between camera and light blocks both.
-function effects(scene:T.Scene,map:GameMap){
+export function effects(scene:T.Scene,map:GameMap,floor=elevation){
   const random=randomSource()
   const points:number[]=[],color:number[]=[],radius:number[]=[]
   const point=(x:number,y:number,z:number,c:number,r:number)=>{
@@ -65,11 +65,11 @@ function effects(scene:T.Scene,map:GameMap){
   }
   for(const l of map.lighting.lamps){
     if(l.off)continue
-    point(l.x,3.1+elevation(l.x,l.z),l.z,l.red?0xff3f0c:0x8fabb4,l.red?3.7:2.7)
+    point(l.x,3.1+floor(l.x,l.z),l.z,l.red?0xff3f0c:0x8fabb4,l.red?3.7:2.7)
   }
   for(let i=0;i<2200;i++){
     const x=(random()-.5)*map.width,z=(random()-.5)*map.depth
-    point(x,elevation(x,z)+.35+random()*2.75,z,0x9b9e90,random()*.036+.015)
+    point(x,floor(x,z)+.35+random()*2.75,z,0x9b9e90,random()*.036+.015)
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -243,8 +243,7 @@ export function drawHospital(scene:T.Scene,b:Painter,map:GameMap){
   return effects(scene,map)
 }
 
-export function drawDoor(b:Painter,o:MapObject,t:number){
-  const y=elevation(o.x,o.z)
+export function drawDoor(b:Painter,o:MapObject,t:number,y=elevation(o.x,o.z)){
   b.at(o.x,y,o.z,o.bounds!.w<1?E:0,()=>{
     for(const side of [-1,1]){
       const x=side*(.66+1.33*t)
