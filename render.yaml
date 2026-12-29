@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: nightfall-hidden-truth
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: NODE_VERSION
+        value: "22.17.0"

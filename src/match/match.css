@@ -1,0 +1,325 @@
+/* Shared overlay typography and controls. All rules stay inside the match. */
+.nf-match {
+  --match-red:#f05959;
+  --match-ink:#f1eee9;
+  --match-dim:#a8aeae;
+  --match-amber:#eabe76;
+  --match-line:rgb(224 231 230 / .17);
+  --match-edge:clamp(14px, 2.6vw, 54px);
+  position:absolute; inset:0; pointer-events:none; overflow:hidden;
+  color:var(--match-ink); font:400 13px/1.5 'Inter',sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.nf-match * {box-sizing:border-box}
+.nf-match :is(h1,h2,h3,h4,p) {margin:0; color:inherit; text-transform:none; letter-spacing:normal}
+.nf-match :is(button,input) {pointer-events:auto; color:inherit; border-radius:2px; background:none; border:0; font:inherit; padding:0; letter-spacing:inherit; text-transform:inherit}
+.nf-match button {display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:background .16s,color .16s,border-color .16s}
+.nf-match button:disabled {cursor:default}
+.nf-match button:focus-visible {outline:2px solid var(--match-amber); outline-offset:2px}
+.nf-match svg {flex-shrink:0}
+.nf-match h1,.nf-match h2,.nf-match h3,.nf-match h4,.nf-match .nf-action,.nf-match .nf-location strong {
+  font:600 20px/1 'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.045em;
+}
+.nf-match h1 {font-size:clamp(50px,min(9vw,12vh),132px); font-weight:700; letter-spacing:.035em}
+.nf-match h2 {font-size:clamp(30px,5.7vh,62px); font-weight:700}
+.nf-match h3 {display:flex; align-items:center; gap:10px}
+.nf-match h4 {font-size:17px; color:var(--match-dim); margin:0 0 12px}
+.nf-match .nf-mono,.nf-match .nf-kicker,.nf-match kbd,.nf-match th {
+  display:inline-flex; align-items:center; gap:7px; text-transform:uppercase;
+  font:500 11px/1.3 'IBM Plex Mono',monospace; letter-spacing:.11em;
+}
+.nf-match .nf-kicker {letter-spacing:.25em; font-size:12px; color:var(--match-amber); margin-bottom:6px}
+.nf-match kbd {
+  font-size:10px; letter-spacing:.05em; border:1px solid #ffffff52; border-bottom-width:2px;
+  height:21px; padding:0 5px; min-width:21px; justify-content:center; background:#131516b8; color:#fff; border-radius:3px;
+}
+.nf-match .nf-line {display:flex; align-items:center; gap:16px}
+.nf-match .nf-line > :first-child {margin-right:auto}
+.nf-match .nf-sub,.nf-match .nf-tiny {display:flex; align-items:center; gap:7px; color:#babfbf; font-size:12px}
+.nf-match .nf-tiny {font-size:10px}
+.nf-match .nf-faint {color:#878c8e}
+.nf-match .nf-red {color:var(--match-red)}
+.nf-match .nf-icon {width:32px; height:32px; color:var(--match-dim); flex-shrink:0}
+.nf-match .nf-icon:hover {color:white; background:#ffffff12}
+.nf-match .nf-action {
+  font-size:17px; height:43px; flex-shrink:0; padding:0 19px; border:1px solid var(--match-line);
+  background:#ffffff08; white-space:nowrap;
+}
+.nf-match .nf-action.red {background:#af2029; border-color:#e53641}
+.nf-match .nf-action:hover:enabled {background:#ffffff16; border-color:#ffffff75}
+.nf-match .nf-action.red:hover:enabled {background:#cd2632; border-color:#e44a53}
+.nf-match .nf-action:disabled,.nf-match .nf-chat button:disabled {opacity:.45}
+.nf-match .nf-scroll {overflow:auto; scrollbar-width:thin; scrollbar-color:#ffffff40 transparent; overscroll-behavior:contain}
+.nf-match .nf-clock {
+  display:flex; align-items:center; justify-content:center; gap:11px; flex-shrink:0; width:max-content;
+  padding:7px 17px; background:linear-gradient(90deg,transparent,#090b0de6 12%,#090b0de6 88%,transparent);
+  color:#ecefeb; border-image:linear-gradient(90deg,transparent,#ffffff45,transparent) 1; border-bottom:1px solid;
+}
+.nf-match .nf-clock strong {font:600 24px/1.1 'Barlow Condensed',sans-serif; letter-spacing:.055em; font-variant-numeric:tabular-nums; padding-left:12px; border-left:1px solid #ffffff36}
+.nf-match .nf-clock.urgent strong {color:#ff736e}
+.nf-match .nf-plan {display:block; width:100%; height:100%; min-height:0}
+
+/* Night */
+.nf-match .nf-night {
+  position:absolute; inset:0; text-shadow:0 1px 4px #000,0 0 10px #000;
+  background:linear-gradient(180deg,#0009,transparent 21%,transparent 73%,#000a);
+}
+.nf-match .nf-night button {text-shadow:inherit}
+.nf-match .nf-intro {position:absolute;top:calc(var(--match-edge) + 58px);left:50%;transform:translateX(-50%);background:#081012b8;display:flex;align-items:center;gap:8px;padding:9px 14px;max-width:50vw;flex-wrap:wrap;justify-content:center}
+.nf-match .nf-intro kbd:not(:first-child){margin-left:8px}
+@media(max-width:800px){.nf-match .nf-intro{display:none}}
+.nf-match .nf-night button:hover:enabled {color:var(--match-amber)}
+.nf-match .nf-north,.nf-match .nf-night>.nf-clock,.nf-match .nf-radar {position:absolute; top:var(--match-edge)}
+.nf-match .nf-north,.nf-match .nf-vitals {left:var(--match-edge)}
+.nf-match .nf-radar,.nf-match .nf-commands {right:var(--match-edge)}
+.nf-match .nf-night>.nf-clock {left:50%; transform:translateX(-50%)}
+.nf-match .nf-location {flex-direction:column; align-items:flex-start; gap:5px}
+.nf-match .nf-location .nf-mono {color:#dddcd7}
+.nf-match .nf-location strong {font-size:clamp(24px,2.4vw,36px)}
+.nf-match .nf-objectives {margin-top:23px; border-left:2px solid var(--match-amber); padding:4px 20px 4px 12px; background:linear-gradient(90deg,#040507ab 15%,transparent)}
+.nf-match .nf-objectives .nf-mono {font-size:10px; color:var(--match-amber)}
+.nf-match .nf-objectives p {display:flex; align-items:center; gap:8px; margin-top:2px; font-size:13px; font-weight:500}
+.nf-match .nf-objectives svg {color:var(--match-amber)}
+.nf-match .nf-radar {
+  flex-direction:column; background:linear-gradient(#101519e8 75%,#10151940); padding:6px;
+  width:clamp(115px,min(13vw,19vh),185px); border-top:1px solid #ffffff4d;
+}
+.nf-match .nf-radar .nf-plan {height:clamp(105px,min(13vw,19vh),185px)}
+.nf-match .nf-radar .nf-mono {font-size:10px; letter-spacing:.04em}
+.nf-match .nf-vitals,.nf-match .nf-commands {position:absolute; bottom:var(--match-edge); display:flex; flex-direction:column; gap:9px}
+.nf-match .nf-vitals {width:clamp(175px,16vw,256px)}
+.nf-match .nf-vitals h3 {font-size:22px; margin-bottom:4px}
+.nf-match .nf-vitals small {font-size:10px; color:#d6d6d6}
+.nf-match .nf-vitals small:before {content:''; width:4px; height:4px; background:currentColor; border-radius:50%}
+.nf-match .nf-gauge {position:relative; display:flex; align-items:center; gap:9px; width:100%; height:17px}
+.nf-match .nf-gauge span {font:500 11px 'IBM Plex Mono',monospace; width:32px; text-align:right}
+.nf-match .nf-gauge kbd {position:absolute; left:calc(100% + 9px)}
+.nf-match .nf-gauge.lit {color:#edcf96}
+.nf-match .nf-meter {flex:1; height:5px; background:#b5bbbc47; box-shadow:0 0 4px #000; mask-image:repeating-linear-gradient(to right,#000 0,#000 calc(10% - 2px),transparent calc(10% - 2px),transparent 10%)}
+.nf-match .nf-meter.low {color:var(--match-red)}
+.nf-match .nf-meter i {display:block; height:100%; background:currentColor; transition:width .18s}
+.nf-match .nf-commands {align-items:flex-end; font-weight:500; font-size:12px}
+.nf-match .nf-commands>div {display:flex; gap:18px}
+.nf-match .nf-job {background:#101313c7; padding:7px 9px; border-right:2px solid #e4dcd6}
+.nf-match .nf-job:disabled {color:#c4c6c4; border-color:#93939372}
+.nf-match .nf-commands .nf-preview {display:block; max-width:min(320px,33vw); padding:8px 10px; background:#090b0ddd; overflow-wrap:anywhere; text-align:left}
+.nf-match .nf-preview b {color:var(--match-amber)}
+.nf-match .nf-prompts {position:absolute; bottom:18%; left:50%; transform:translateX(-50%); display:grid; gap:4px; justify-items:center}
+.nf-match .nf-prompts button {
+  padding:7px 15px; background:linear-gradient(90deg,#07090acc,#14171aeb,#07090acc);
+  border:1px solid #ffffff25; font-size:14px; font-weight:500; white-space:nowrap; animation:nf-arrive .2s ease-out;
+}
+.nf-match .nf-prompts kbd {color:#191a1a; background:#e8e5df; border-color:#989898; text-shadow:none}
+.nf-match .nf-prompts .nf-aim {border-color:#d2aa69; color:#ffe2a0}
+
+/* Cinematic breaks */
+.nf-match .nf-assign,.nf-match .nf-tableau {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(ellipse at 50% 35%,#111a1ec4,#080b0dec 72%); pointer-events:auto;
+  animation:nf-in .35s both;
+}
+.nf-match .nf-assign {
+  --accent:#e7c48c; flex-direction:column; text-align:center;
+  background:radial-gradient(ellipse at 50% 30%,#312e25cc,#0e1012ef 61%,#050708f5);
+}
+.nf-match .nf-assign.nf-enemy {--accent:#ff6965; background:radial-gradient(ellipse at 50% 35%,#4b0f13e0,#100a0bf7 62%,#040303)}
+.nf-match .nf-emblem {
+  position:relative; display:grid; place-items:center; height:clamp(84px,16vh,158px); aspect-ratio:1; color:var(--accent);
+  border-radius:50%; border:1px solid currentColor; margin-bottom:clamp(22px,5vh,60px);
+}
+.nf-match .nf-emblem svg {width:54%; height:54%}
+.nf-match .nf-emblem:before,.nf-match .nf-emblem:after {
+  content:''; position:absolute; inset:-10px; border-radius:50%; opacity:.6;
+  background:repeating-conic-gradient(currentColor 0deg 1deg,transparent 1deg 6deg);
+  mask-image:radial-gradient(circle,transparent 65%,black 66%,black 70%,transparent 71%);
+}
+.nf-match .nf-emblem:after {inset:-22px; opacity:.3; background:repeating-conic-gradient(currentColor 0deg 2deg,transparent 2deg 45deg)}
+.nf-match .nf-assign h1 {animation:nf-arrive .6s both; color:var(--accent)}
+.nf-match .nf-assign .nf-kicker {color:var(--accent); margin-top:16px}
+.nf-match .nf-assign p {font-size:clamp(14px,1.3vw,19px); max-width:min(520px,84%); color:#e1e0da; margin-top:14px; animation:nf-arrive .6s .2s both}
+.nf-match .nf-assign .nf-clock {margin-top:clamp(18px,5vh,50px)}
+.nf-match .nf-dawn>svg {color:var(--match-amber)}
+@keyframes nf-in {from {opacity:0} to {opacity:1}}
+@keyframes nf-arrive {from {opacity:0; transform:translateY(8px)} to {opacity:1; transform:none}}
+
+/* Case file, player information and discussion */
+.nf-match .nf-session {
+  display:flex; flex-direction:column; width:min(1190px,94vw); height:min(85vh,810px);
+  gap:clamp(13px,3vh,30px); animation:nf-arrive .33s both;
+}
+.nf-match .nf-grid {
+  flex:1; display:grid; grid-template-columns:1fr .9fr 1.05fr; gap:clamp(12px,1.3vw,20px); min-height:0;
+  grid-template-rows:minmax(0,1fr);
+}
+.nf-match .nf-grid>* {min-width:0}
+.nf-match .nf-slab,.nf-match .nf-chat {
+  pointer-events:auto; display:flex; flex-direction:column;
+  padding:clamp(13px,1.6vw,24px); border:1px solid var(--match-line); border-top-color:#d6dfdf6b;
+  background:linear-gradient(120deg,#191f22f5,#0f1315fa);
+  box-shadow:0 12px 45px #0004;
+}
+.nf-match .nf-slab>h3,.nf-match .nf-chat>.nf-line,.nf-match .nf-list>.nf-line {
+  border-bottom:1px solid var(--match-line); padding-bottom:15px;
+}
+.nf-match .nf-list {width:min(400px,92vw); max-height:85vh}
+.nf-match .nf-list>.nf-sub {margin-top:12px}
+.nf-match .nf-person {
+  flex:1; min-width:0; align-self:stretch; justify-content:flex-start; text-align:left; padding:7px 4px; gap:10px;
+}
+.nf-match .nf-person img {flex:none}
+.nf-match .nf-tag {display:flex; flex-direction:column; gap:2px; margin-right:auto; min-width:0}
+.nf-match .nf-tag b {font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nf-match .nf-tag small {font-size:10px; font-weight:400; color:var(--match-dim)}
+.nf-match .nf-tag b small {color:var(--match-amber); padding-left:4px}
+.nf-match .nf-row {display:flex; align-items:center; border-bottom:1px solid #ffffff12; gap:4px}
+.nf-match .nf-row.dead {color:#a4a3a3}
+.nf-match .nf-row.dead img {filter:grayscale(1); opacity:.55}
+.nf-match .nf-row .nf-person:hover:enabled {background:#ffffff0d}
+.nf-match .nf-row.chosen {background:#9e2a2e4f; box-shadow:inset 2px 0 var(--match-red)}
+.nf-match .nf-roster {margin:8px 0}
+.nf-match .nf-players>.nf-roster {flex:1}
+.nf-match .nf-players>.nf-sub {min-height:43px; justify-content:center}
+.nf-match .nf-vote {display:flex; align-items:center; gap:8px}
+.nf-match .nf-vote .nf-action {padding:0 14px}
+.nf-match .nf-vote .red {flex:1; white-space:normal; line-height:1; min-width:0; overflow-wrap:anywhere}
+.nf-match .nf-notes section {margin-top:20px}
+.nf-match .nf-notes p {font-size:12px; padding:0 0 12px; overflow-wrap:anywhere}
+.nf-match .nf-notes .nf-share {font-size:11px; color:var(--match-amber); margin-left:8px; border-bottom:1px dotted currentColor}
+.nf-match .nf-notes .nf-share:hover {color:white}
+
+/* Text communications */
+.nf-match .nf-comms {
+  position:absolute; right:var(--match-edge); bottom:var(--match-edge); width:min(385px,90vw); height:min(460px,76vh);
+  animation:nf-arrive .2s both;
+}
+.nf-match .nf-thread {flex:1; padding:12px 0; overflow-wrap:anywhere}
+.nf-match .nf-msg {padding:6px 0; line-height:1.6}
+.nf-match .nf-msg b,.nf-match .nf-preview b {font-weight:600; padding-right:4px}
+.nf-match .nf-msg b {filter:brightness(1.35)}
+.nf-match .nf-empty {display:flex; align-items:center; gap:9px; margin-top:6px; font-size:12px; color:var(--match-dim)}
+.nf-match .nf-chat form {display:flex; background:#0004; border:1px solid var(--match-line); height:44px; flex-shrink:0}
+.nf-match .nf-chat input {flex:1; min-width:0; padding-left:12px; outline:none}
+.nf-match .nf-chat form button {width:42px; color:var(--match-amber)}
+.nf-match .nf-chat form:focus-within {border-color:var(--match-amber)}
+.nf-match .nf-quick {display:flex; gap:6px; flex-wrap:wrap; margin-bottom:11px}
+.nf-match .nf-quick button,.nf-match .nf-switch {font-size:11px; border:1px solid var(--match-line); padding:4px 7px}
+.nf-match .nf-quick button:hover,.nf-match .nf-switch:hover {background:#ffffff0d}
+.nf-match .nf-switch {color:var(--match-amber)}
+
+/* Expanded floor plan */
+.nf-match .nf-guide {grid-template-columns:.82fr 1.48fr .86fr}
+.nf-match .nf-blueprint {
+  min-height:0; display:flex; flex-direction:column; align-items:center; padding:10px 0;
+  background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);
+  background-size:32px 32px;
+}
+.nf-match .nf-guide .nf-slab:first-child {display:block}
+.nf-match .nf-guide .nf-slab>p {margin-top:12px; font-size:12px; color:#cdd1d0}
+.nf-match .nf-guide .nf-slab>h4 {margin:22px 0 10px}
+.nf-match .nf-quest {display:flex; align-items:flex-start; gap:9px}
+.nf-match .nf-quest svg {margin-top:3px; color:var(--match-amber)}
+.nf-match .nf-quest small {display:block; color:#8b9395; font-size:11px}
+.nf-match .nf-keys {display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:7px}
+.nf-match .nf-keys span {display:flex; align-items:center; gap:6px; font-size:11px; color:#cdcece}
+
+/* End-of-match summary */
+.nf-match .nf-results {max-width:940px; height:auto; max-height:89vh}
+.nf-match .nf-results table {border-collapse:collapse; width:100%; text-align:right; background:#101518ee}
+.nf-match .nf-results :is(th,td) {white-space:nowrap; padding:9px 16px; border-bottom:1px solid #ffffff1a}
+.nf-match .nf-results th {display:table-cell; color:#bfc6c8; position:sticky; top:0; background:#1b2123; padding-block:14px}
+.nf-match .nf-results tr :is(th,td):nth-child(-n+2) {text-align:left}
+.nf-match .nf-results td div {display:flex; align-items:center; gap:9px; font-weight:600}
+.nf-match .nf-results td svg {color:#a7a8a8}
+
+@media (max-width:900px) {
+  .nf-match .nf-session {width:96vw; height:92vh}
+  .nf-match .nf-grid {grid-template-columns:1fr .81fr 1.06fr; gap:8px}
+  .nf-match .nf-guide {grid-template-columns:.82fr 1.4fr .86fr}
+  .nf-match .nf-slab,.nf-match .nf-chat {padding:12px}
+  .nf-match .nf-line {gap:9px}
+  .nf-match .nf-action {font-size:15px; padding-inline:9px}
+  .nf-match .nf-location .nf-mono {font-size:9px}
+  .nf-match .nf-commands>div {gap:10px}
+}
+@media (max-width:700px) {
+  .nf-match .nf-session {width:94vw; overflow:auto}
+  .nf-match .nf-grid {display:flex; flex-direction:column; flex:none; gap:14px}
+  .nf-match .nf-grid>* {min-height:245px; max-height:60vh}
+  .nf-match .nf-grid>.nf-chat {height:50vh}
+  .nf-match .nf-grid>.nf-blueprint {height:55vh; order:-1}
+  .nf-match .nf-session>.nf-line {flex-wrap:wrap}
+  .nf-match .nf-session>.nf-line .nf-clock {font-size:10px; padding:5px 6px; gap:6px}
+  .nf-match .nf-north {top:64px}
+  .nf-match .nf-north .nf-objectives {max-width:52vw}
+  .nf-match .nf-commands {bottom:120px}
+  .nf-match .nf-commands>div {flex-direction:column; align-items:flex-end}
+  .nf-match .nf-prompts {bottom:33%}
+  .nf-match .nf-radar {top:64px}
+}
+@media (max-height:550px) {
+  .nf-match .nf-north .nf-objectives {margin-top:10px}
+  .nf-match .nf-session {height:94vh}
+  .nf-match .nf-emblem {display:none}
+  .nf-match .nf-radar .nf-plan {height:84px}
+  .nf-match .nf-vitals {gap:4px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .nf-match * {animation:none!important; transition:none!important}
+}
+
+/* Leave both thumb zones clear. The map, light and role actions remain buttons. */
+@media (pointer:coarse),(max-width:760px) {
+  .nf-match {
+    --match-edge:10px;
+    inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    touch-action:manipulation;
+  }
+  .nf-match .nf-night :is(kbd,.nf-intro,.nf-location .nf-mono,.nf-radar .nf-mono,.nf-vitals small),
+  .nf-match .nf-commands>div span,.nf-match .nf-guide .nf-keys {display:none}
+  .nf-match .nf-night>.nf-clock {gap:5px; padding:4px 6px; font-size:10px}
+  .nf-match .nf-clock strong {font-size:18px; padding-left:5px}
+  .nf-match .nf-north {top:7px; max-width:31%}
+  .nf-match .nf-location {min-height:28px; text-align:left}
+  .nf-match .nf-location strong {font-size:18px}
+  .nf-match .nf-objectives {margin-top:3px; padding:1px 5px; line-height:1.1}
+  .nf-match .nf-objectives p {font-size:11px; gap:4px}
+  .nf-match .nf-objectives .nf-mono {font-size:9px;letter-spacing:0}
+  .nf-match .nf-radar {top:8px; width:76px; padding:3px}
+  .nf-match .nf-radar .nf-plan {height:76px}
+  .nf-match .nf-vitals {width:120px; top:91px; bottom:auto; gap:2px}
+  .nf-match .nf-vitals h3 {font-size:16px; gap:5px; margin:0}
+  .nf-match .nf-vitals h3 svg {width:16px}
+  .nf-match .nf-gauge {gap:4px}
+  .nf-match .nf-gauge span {font-size:10px}
+  .nf-match button.nf-gauge {height:36px}
+  .nf-match .nf-commands {top:94px; bottom:auto; gap:6px}
+  .nf-match .nf-commands>div {flex-direction:row;gap:3px;order:-1}
+  .nf-match .nf-commands>div button {width:38px;height:38px;border:1px solid #fff6;border-radius:50%}
+  .nf-match .nf-commands svg {width:18px;height:18px;filter:drop-shadow(0 1px 2px #000)}
+  .nf-match .nf-commands .nf-job {min-height:38px; max-width:142px; font-size:11px}
+  .nf-match .nf-commands .nf-preview {position:absolute;top:91px;max-height:64px;overflow:hidden;width:42vw;max-width:240px}
+  .nf-match .nf-prompts {bottom:24px; width:calc(100% - 2 * clamp(88px,27vmin,124px) - 40px)}
+  .nf-match .nf-prompts button {font-size:12px; padding:6px; min-height:40px; max-width:100%; white-space:normal; overflow-wrap:anywhere}
+  .nf-match .nf-session {height:96%; max-height:96%; width:96%;overflow:auto;pointer-events:auto}
+  .nf-match .nf-results {height:auto}
+  .nf-match .nf-session>.nf-line {flex-wrap:wrap; gap:6px}
+  .nf-match .nf-session h2 {font-size:23px}
+  .nf-match .nf-assign {overflow:auto; padding:14px}
+  .nf-match .nf-assign h1 {font-size:clamp(32px,10vw,52px)}
+  .nf-match .nf-assign p {margin-top:8px}
+  .nf-match .nf-assign .nf-clock {margin-top:12px}
+  .nf-match .nf-chat input {font-size:16px}
+  .nf-match .nf-icon {height:38px;width:38px}
+}
+@media (max-height:500px) and (orientation:landscape) and (pointer:coarse),
+       (max-height:500px) and (orientation:landscape) and (max-width:760px) {
+  .nf-match .nf-radar {width:64px}
+  .nf-match .nf-radar .nf-plan {height:62px}
+  .nf-match .nf-commands {top:8px;right:82px}
+  .nf-match .nf-commands .nf-preview {top:88px;right:0}
+  .nf-match .nf-vitals {top:78px; width:112px}
+  .nf-match .nf-vitals h3 {font-size:15px}
+  .nf-match .nf-prompts {bottom:10px;display:flex;flex-wrap:wrap;justify-content:center}
+  .nf-match .nf-grid {min-height:230px}
+  .nf-match .nf-assign .nf-emblem {display:none}
+}

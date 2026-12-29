@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.audio/
+.nightfall/
+.test-output/
+*.log
+.env*
+.codex/
+.agents/
+*.sqlite*
+*.pem
+*.key
