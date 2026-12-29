@@ -1,0 +1,75 @@
+# Nightfall — The Hidden Truth
+
+**[Play Nightfall](https://play-nightfall.onrender.com)** · [Controls](#controls) · [Run locally](#run-locally) · [Development guide](DEVELOPMENT.md)
+
+A browser-based social deduction game for **4–12 players**. Explore the Abandoned Hospital at night, compare evidence at dawn and vote on whom to trust. Friends can play together on phones and computers. Bots can fill empty seats.
+
+![A detective exploring the hospital reception with other survivors and touch controls](docs/hospital.jpg)
+
+## Start a match
+
+- **Practice** — Select **Play** to open a lobby with five bots, then **Start match**.
+- **Host** — Select **Create Room** and share **Copy invite** or the six-character code. For 11 or 12 players, raise the default limit of 10 under **Match rules**.
+- **Join** — Open the invitation or choose **Join Room**, enter the code, pick a unique name and select **Ready up**. The host starts once everyone is ready.
+
+Choose one of 12 survivors under **Character**. Clothing and equipment are cosmetic. Keep your assigned role secret.
+
+## How to win
+
+**Survivors** win by voting out every Mafia member. Check CCTV, search for clues, protect allies and compare stories. Completing the four hospital tasks recharges flashlights.
+
+**Mafia** win when their side equals or outnumbers the other living players. Isolate targets, use hiding spots and deflect suspicion during discussion. A tied vote or a winning skip spares everyone.
+
+## Controls
+
+| Action | Keyboard and mouse | Phone |
+| --- | --- | --- |
+| Move and sprint | WASD, hold Shift to sprint | Left stick, push to the edge to sprint |
+| Look around | Drag the mouse or click to lock | Right stick |
+| Crouch | Hold Ctrl or toggle Z | Button above left stick |
+| Swap camera shoulder | V | Button above right stick |
+| Interact or hide | E or C | Tap the nearby prompt |
+| Flashlight and role ability | F and Q | Tap the flashlight or role action |
+| Map and notes | M | Tap the minimap |
+| Chat, players and settings | Enter, Tab and Esc | Tap the corresponding icons |
+
+Use a WebGL 2 browser. Both phone orientations work. Landscape leaves more room for the two transparent sticks. If you disconnect, reopen the same tab within 60 seconds to reclaim your seat.
+
+## Run locally
+
+Install Node.js 22.13 or newer and npm. From a terminal, run
+
+```sh
+git clone https://github.com/Ragav-K/Nightfall.git
+cd Nightfall
+npm ci
+npm run dev
+```
+
+Open [localhost on port 5173](http://127.0.0.1:5173). Restart the server after editing server or shared code. For phone testing on the same Wi-Fi, follow the [LAN instructions](DEVELOPMENT.md#playing-with-friends).
+
+## Production and deployment
+
+```sh
+npm run build
+npm start
+```
+
+One Node process serves the Vite build and the Socket.IO multiplayer server. The server reads `HOST` and `PORT`. Check `/health` for a successful JSON response.
+
+[Deploy to Render](https://dashboard.render.com/blueprint/new?repo=https://github.com/Ragav-K/Nightfall) using [render.yaml](render.yaml). Keep one instance because rooms live in memory. Restarting the server ends active matches. Guest statistics use SQLite in `.nightfall/`. [Render's free tier](https://render.com/docs/free) can sleep when idle and clear local files on restart.
+
+## Development
+
+The React and Three.js client lives in [src](src/). The [server](server/) handles roles, actions, movement and votes. The client and server share [map definitions and movement rules](shared/).
+
+Run `npm test` for rules, networking, character animation and collision tests. Run `npm run build` before the browser tests.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:browser` | Four browser clients, role privacy, reconnection, voting and rematch |
+| `npm run test:mobile` | Touch input, phone layouts and orientation changes |
+| `npm run test:controls` | A 12-seat room, movement, hiding and evidence |
+| `npm run test:appearance` | Character close-ups and movement previews |
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for browser setup, map authoring and planned features. Abandoned Hospital is playable. The other four locations are previews.

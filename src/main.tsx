@@ -124,5 +124,15 @@ function App(){
     </AnimatePresence>
   </>
 }
+// A lobby may stay open across deployments. Recover a removed lazy chunk
+// once, preserving the tab's session and avoiding a reload loop offline.
+window.addEventListener('vite:preloadError',event=>{
+  const key='nightfall.lastChunkRetry'
+  const now=Date.now()
+  if(!navigator.onLine||now-Number(sessionStorage.getItem(key))<60000)return
+  event.preventDefault()
+  sessionStorage.setItem(key,String(now))
+  location.reload()
+})
 createRoot(document.getElementById('root')!).render(<App/>)
 

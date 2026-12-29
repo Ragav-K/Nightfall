@@ -1,6 +1,5 @@
 import express from 'express'
 import { createServer } from 'node:http'
-import { resolve } from 'node:path'
 import { attach } from './transport'
 
 const app = express()
@@ -8,8 +7,12 @@ const server = createServer(app)
 attach(server)
 app.get('/health',(_,res) => { res.json({ok:true}) })
 if (process.argv.includes('--production')) {
+  // Vite fingerprints bundled JS, CSS and fonts. Keep the HTML and unversioned
+  // artwork revalidatable so a deploy never pins a player to an old build.
+  app.use('/assets',express.static('dist/assets',{immutable:true,maxAge:'1y'}))
   app.use(express.static('dist'))
-  app.get('/{*path}',(_,res) => { res.sendFile(resolve('dist/index.html')) })
+  // Invites use /?room=CODE. Missing scripts must return 404, not index.html.
+  app.use((_,res)=>{res.status(404).type('text').send('Not found')})
 } else {
   const { createServer: createVite } = await import('vite')
   const vite = await createVite({
