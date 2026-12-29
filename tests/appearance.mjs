@@ -1,3 +1,4 @@
+import {characterNames} from '../shared/characters.ts'
 import assert from 'node:assert/strict'
 import {launch,button,output} from './launch.mjs'
 import {createServer} from 'node:http'
@@ -33,7 +34,7 @@ try{
   await canvas.press('ArrowLeft')
   await canvas.press('ArrowLeft')
   await page.getByTitle('Close-up').click()
-  for(const name of ['Hood','Ponytail','Beanie','Cap']){
+  for(const name of characterNames){
     await page.getByTitle(name,{exact:true}).click()
     await frame('face-'+name)
   }
@@ -45,7 +46,7 @@ try{
     await frame('side-'+name)
   }
   assert.deepEqual(errors,[])
-  console.log('Four portraits, rotation, reset and three movement modes rendered.')
+  console.log('All twelve portraits, rotation, reset and three movement modes rendered.')
 }finally{
   await browser?.close()
   await io.close()

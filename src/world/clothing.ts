@@ -19,7 +19,9 @@ function garment(profile:Section[],creases:number,tailored=false){
       const scale=1+amp*fold
       const h=y+amp*(tailored?.049:.17)*Math.sin(3*theta+Math.cos(y*14))
       pos.push(w*.5*edge*scale,h,z+d*.5*depth*scale)
-      const light=value*(1+fold*amp*.87)
+      const seam=Math.abs(a)>.994?.76:1
+      const weave=.965+.035*Math.cos(5*theta+y*22)
+      const light=value*(1+fold*amp*1.24)*seam*weave
       color.push(light,light,light)
       const u=j*count+i,v=j*count+(i+1)%count
       if(j>0)index.push(u-count,u,v-count,v-count,u,v)

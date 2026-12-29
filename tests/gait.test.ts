@@ -71,3 +71,25 @@ test('the opposite glove leads the striking foot, and swaps sides at the next st
     }
   }
 })
+
+test('all twelve survivors fit the renderer and compact matches use fewer triangles',()=>{
+  function count(compact:boolean,distant:boolean){
+    const scene=new T.Scene()
+    const painter=new Painter(scene,new T.MeshBasicMaterial(),true,compact)
+    painter.distant=distant
+    for(let avatar=0;avatar<12;avatar++){
+      const player={avatar,color:'#be4957'} as Player
+      survivor(painter,player,avatar*tau/12,1,0,2,{...idlePose(),run:avatar%2})
+    }
+    painter.upload()
+    let triangles=0
+    for(const mesh of scene.children as T.InstancedMesh[]){
+      assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+      triangles+=mesh.count*(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3
+    }
+    return triangles
+  }
+  const full=count(false,false),close=count(true,false),far=count(true,true)
+  console.log({full,close,far})
+  assert.ok(close<full&&far<close)
+})

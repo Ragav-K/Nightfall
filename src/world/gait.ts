@@ -50,9 +50,9 @@ export function footCycle(phase:number,run:number,duck:number){
       :cubic(middle,reach,speed*(1-recovery),v*(1-recovery),(t-recovery)/(1-recovery))
     // A runner folds the heel up soon after push-off, then drives the knee
     // through. Walking has a much lower and later clearance peak.
-    const peak=.36-.057*run
+    const peak=.39-.095*run
     const rise=t<peak ? smooth(t/peak) : 1-smooth((t-peak)/(1-peak))
-    lift=rise*mix(.081,.315,run)*(1-.45*duck)+.026*Math.sin(t*Math.PI)**2
+    lift=rise*mix(.074,.333,run)*(1-.45*duck)+.026*Math.sin(t*Math.PI)**2
     pitch=-toe-.37*run*smooth(t/.23)+(toe+heel+.37*run)*smooth((t-.22)/.70)
   }
   return {advance,lift,pitch}
@@ -85,20 +85,21 @@ export function footTarget(s:number,phase:number,pose:Pose,effort:number,duck:nu
 export function bodyCycle(stride:number,effort:number,duck:number,pose:Pose){
   const run=pose.run*effort
   const beat=stride*2
-  const sway=-Math.sin(stride+.12)*effort
-  const rotation=Math.cos(stride-.15)*effort
-  const bounce=mix(-.026*Math.cos(beat-.49),-.046*Math.cos(beat-1.52),pose.run)
+  const sway=-Math.sin(stride+.12+.46*run)*effort
+  const rotation=Math.cos(stride-.12)*effort
+  const shoulders=Math.cos(stride-.36-.09*run)*effort
+  const bounce=mix(-.024*Math.cos(beat-.49),-.042*Math.cos(beat-1.52),pose.run)+.004*Math.sin(2*beat-.5)
   const strength=clamp((pose.clearance-.45)/.42)
   const weight=.36+.64*strength
   return {
     height:.923-.245*duck+effort*(bounce-.024-.048*pose.run),
     x:sway*(.031-.016*run)*(1-.56*Math.abs(pose.side)),
     z:duck*(.024+.052*strength),
-    tilt:-.037*sway,
+    tilt:-.042*sway+.012*rotation,
     pelvis:-.121*rotation*pose.forward,
     lean:.031+(.051*effort+.195*run+.34*duck+.013*effort*Math.sin(beat-1.3))*weight,
-    twist:(.105+.095*run)*rotation*pose.forward-.052*pose.turn,
-    roll:(-.032*sway-.054*pose.turn-.055*pose.side*effort)*weight,
+    twist:(.11+.088*run)*shoulders*pose.forward-.052*pose.turn,
+    roll:(-.035*sway+.014*shoulders-.054*pose.turn-.055*pose.side*effort)*weight,
     sway,free:strength
   }
 }

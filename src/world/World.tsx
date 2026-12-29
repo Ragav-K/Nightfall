@@ -40,7 +40,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
   const frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),bounds=new T.Sphere()
   let scale=1,samples=0,elapsed=0,fastWindows=0
   const effects=env.draw(scene,new Painter(scene,material),map)
-  const actors=new Painter(scene,material,true)
+  const actors=new Painter(scene,material,true,mobile||read().quality==='low')
   const contact=new GroundShadows(scene)
   const motions=new Map<string,Motion>()
   const doors=map.objects.filter(o=>o.kind==='door').map(o=>({o,t:0}))
@@ -238,6 +238,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
           ?T.MathUtils.smoothstep(offset,.27,.68)*T.MathUtils.smoothstep(Math.hypot(ax,az),.45,.86)
           :T.MathUtils.smoothstep(Math.hypot(ax,az),.45,.86)
       if(opacity<.03)continue
+      actors.distant=ax*ax+az*az>(actors.compact?25:81)
       actors.coverage=opacity
       contact.body(a.x,base,a.z,opacity)
       const sn=Math.sin(a.yaw),cs=Math.cos(a.yaw)

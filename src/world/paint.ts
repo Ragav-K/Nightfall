@@ -193,7 +193,17 @@ export function makeMaterial(map:GameMap,preview=false){
           // Fabric, worn hardware and skin share one draw pass. Sample in
           // part-local space so the surface texture moves with the limb.
           bool metal=vFinish>6.5 && vFinish<7.5;
-          bool skin=vFinish>7.5;
+          bool skin=vFinish>7.5 && vFinish<8.5;
+          // Jacket panels and piping follow local cloth coordinates at any pose.
+          if(vFinish>8.5){
+            float cut=mod(vFinish-9.,4.);
+            float seam=vLocal.y-.456+abs(vLocal.x)*(.24-.14*cut);
+            float width=max(.001,fwidth(seam));
+            float panel=smoothstep(-width,width,seam);
+            rgb=mix(rgb,rgb*.45+vec3(.05,.054,.059),panel*(cut==0.?.35:.88));
+            float piping=1.-smoothstep(.002,.002+width,abs(seam));
+            rgb+=piping*vec3(.22,.21,.18)*min(1.,.006/width);
+          }
           vec2 clothUV=vec2(vLocal.x+.46*vLocal.z,vLocal.y-.78*vLocal.z);
           vec4 grain=texture2D(weather,clothUV*1.9);
           vec3 key=normalize(vec3(-.64,.76,.71));
@@ -207,12 +217,16 @@ export function makeMaterial(map:GameMap,preview=false){
           vec3 accent=vec3(.45,.78,.92)*max(0.,dot(key,N))+vec3(.98,.25,.12)*max(0.,dot(N,back));
           float spec=pow(max(0.,dot(N,normalize(V+key))),metal?32.:13.);
           float fib=dot(grain-.5,vec4(.21,.17,.14,.19));
-          float twill=sin(1760.*clothUV.x+2090.*clothUV.y);
-          fib+=twill*.065*(1.-smoothstep(.0008,.0023,fwidth(clothUV.y)));
+          float twill=sin(1760.*clothUV.x+2090.*clothUV.y)*cos(1590.*clothUV.y-1230.*clothUV.x);
+          fib+=twill*.115*(1.-smoothstep(.0008,.0023,fwidth(clothUV.y)));
           vec3 tonal=rgb*(1.+fib*(skin?.24:metal?.52:.73));
           vec3 lit=indirect+wrap+bounced+torch*vec3(.91,.81,.63);
           if(studio)lit=vec3(.256,.28,.32)+vec3(1.01,.925,.83)*diffuse+.18*max(0.,dot(N,back));
           finalColor=tonal*lit+accent*rim*(studio?.74:.51)+spec*(metal?.28:skin?.046:.025);
+          if(skin){
+            finalColor+=rgb*vec3(.105,.049,.033)*(1.-diffuse);
+            finalColor+=vec3(.044,.029,.022)*pow(max(0.,dot(N,normalize(V+key))),26.);
+          }
           if(!studio){
             finalColor=mix(finalColor,vec3(dot(finalColor,vec3(.3,.59,.11))),.12);
             finalColor*=mix(.57,.87,smoothstep(.0,.40,height));
@@ -270,11 +284,12 @@ export class Painter {
   private level=0
   finish=0
   coverage=1
-  constructor(private scene:T.Scene,private material:T.Material,dynamic=false){
+  distant=false
+  constructor(private scene:T.Scene,private material:T.Material,dynamic=false,readonly compact=false){
     this.groups=[
       new Bucket(scene,material,new T.BoxGeometry(),dynamic?2600:5400),
-      new Bucket(scene,material,new T.CylinderGeometry(.5,.5,1,dynamic?14:10),dynamic?1250:1800),
-      new Bucket(scene,material,new T.SphereGeometry(.5,dynamic?14:10,dynamic?10:7),dynamic?1650:500),
+      new Bucket(scene,material,new T.CylinderGeometry(.5,.5,1,compact?9:dynamic?14:10),dynamic?1250:1800),
+      new Bucket(scene,material,new T.SphereGeometry(.5,compact?9:dynamic?14:10,compact?6:dynamic?10:7),dynamic?1650:500),
     ]
     if(dynamic)this.groups.push(new Bucket(scene,material,new RoundedBoxGeometry(1,1,1,1,.16),660))
   }

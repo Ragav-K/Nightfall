@@ -58,14 +58,18 @@ function section(y:number,col:number){
   const a=profile[i-1],b=profile[i]
   return blend(a[col],b[col],clamp((y-a[0])/(b[0]-a[0])))
 }
-function portrait(id:number){
+const iris=[0x48342a,0x526446,0x3b2920,0x674629,0x4d5d60,0x476460,0x615033,0x442e23,0x352622,0x51321e,0x415957,0x49583a]
+function portrait(id:number,compact:boolean){
   const mesh=new Surface(),slim=id%2===1
   const width=[1,.945,1.075,.965,1.064,.98,.963,.961,1.04,.94,1.08,1.002][id],face=skin[id],locks=hair[id]
   // Sample more densely around the eyes and mouth than the back of the skull.
-  mesh.grid(96,83,(u,v)=>{
+  const jawScale=[.98,.91,1.08,.98,1.1,.94,.96,1.02,1.03,.92,1.09,.96][id]
+  const bridge=[1,.88,1.18,.92,1.09,.93,1.04,.97,1.12,.9,1.16,.95][id]
+  const expression=[1,2,0,-1,-2,2,0,1,-1,2,-2,1][id]
+  mesh.grid(compact?52:108,compact?46:100,(u,v)=>{
     const a=(u-.5)*2*PI,theta=a-.54*sin(a),c=cos(theta)
     const y=v<.75?-111+v*200:39+(v-.75)*324
-    const w=section(y,1)*width*(slim?1-.095*clamp(-y/85):1)
+    const w=section(y,1)*width*blend(1,jawScale,clamp((-y-20)/70))
     const x=w*sin(theta),r=abs(x),front=section(y,2),back=section(y,3)
     let z=(back+front)*.5-(back-front)*.5*(c<0?c:pow(c,.64))
     let col=rgb(face,.97+.026*sin(7*x+11*y))
@@ -73,21 +77,27 @@ function portrait(id:number){
       const lobe=(cx:number,cy:number,w:number,h:number)=>exp(-(((r-cx)/w)**2+((y-cy)/h)**2))
       const orbit=lobe(32,1,17,10),cheek=lobe(43,-19,22,15)
       const brow=lobe(32,14,23,7),ridge=lobe(0,-15,9,24)
-      const nose=lobe(0,-33,id===2?12:10,10),wing=lobe(id===2?16:13,-36,7,6)
-      const nostril=lobe(id===2?13:10,-40,4,2.5)
-      const mouth=y+62+.0017*r*r+.82*cos(.24*r)
-      const lip=exp(-((mouth/6)**2+(r/24)**4))
-      const line=exp(-((mouth/1.65)**2+(r/25)**6))
-      z+=8*orbit-4*cheek-(slim?3:5)*brow-10*ridge-(slim?15:18)*nose-10*wing+4*nostril
+      const nose=lobe(0,-32,10*bridge,10),wing=lobe(13*bridge,-36,7,6)
+      const nostril=lobe(10*bridge,-39,4.1,2.9)
+      const mouth=y+60+.79*cos(.24*r)-expression*clamp(r/25)**2+.26*x/25
+      const lip=exp(-((mouth/(slim?6.3:5.4))**2+(r/24)**4))
+      const line=exp(-((mouth/1.28)**2+(r/25)**6))
+      z+=8*orbit-4*cheek-(slim?3:5)*brow-10*bridge*ridge-(slim?14:17)*nose-10*wing+4*nostril
       z+=3*lobe(41,-46,14,14)-4*lobe(0,-59,26,15)-4*lip+2*line-6*lobe(0,-92,23,11)
       z+=2*lobe(0,-76,21,5)+lobe(0,-49,3,7)
       const underEye=lobe(31,-7,15,2.6)
       const lid=lobe(31,6.5,14,1.85)
-      z-=.85*underEye+1.5*lid
-      col=tint(col,0x482623,.52*orbit+.23*underEye+.36*lid)
+      const fold=lobe(18+.34*(-y-37),-49,2.8,12)
+      z-=1.05*underEye+1.65*lid+1.05*lobe(6,-50,3,6)+1.9*lobe(0,-65,16,3)
+      z+=fold*(slim?.65:1.48)
+      col=tint(col,0x552921,.11*fold+.16*lobe(0,-71,16,3))
+      col=tint(col,0xd78066,.14*lobe(44,-24,18,10)+.13*lobe(0,-34,9,5))
+      const freckles=sin(732*x+y)*sin(31*y-7*x)
+      if(freckles>.79)col=tint(col,0x643622,.32*lobe(27,-17,39,12))
+      col=tint(col,0x482623,.42*orbit+.19*underEye+.32*lid)
       col=tint(col,0x753e2e,.18*lobe(23,-43,4,11)+.22*lobe(24,-63,4,4)+.16*lobe(0,-77,17,4))
       col=tint(col,0xbf5842,.15*cheek+.12*nose)
-      col=tint(col,0x2d1816,.95*nostril+.16*lobe(0,-42,19,5))
+      col=tint(col,0x2d1816,.72*nostril+.14*lobe(0,-42,19,5))
       col=tint(col,slim?0x8f4844:0x713d37,.85*lip)
       col=tint(col,0x331914,.95*line)
       if(!slim){
@@ -98,11 +108,11 @@ function portrait(id:number){
         z-=beard*(id===2?3.4:1.2)
       }
       // Eyebrows follow the orbital ridge, easing towards the temples.
-      const arch=11+6*sin(clamp((r-12)/42)*PI*.88)
+      const arch=12+expression*.72+(slim?6:4)*sin(clamp((r-12)/42)*PI*.88)
       const browHair=clamp((r-8)/7)*clamp((58-r)/11)*exp(-(((y-arch)/(slim?2.3:3.7))**2))
-      col=tint(col,locks,browHair*1.65)
+      col=tint(col,locks,browHair*(1.38+.23*sin(5*x+y)))
       z-=1.4*browHair
-      if(id!==1)col=tint(col,0x271d1c,.49*clamp((y+20)/68))
+      col=tint(col,0x271d1c,.32*clamp((y+20)/68))
       if(id===0)col=tint(col,0x2e211f,.57*clamp((r-45)/29))
     }
     return [x,y,z,col]
@@ -120,17 +130,32 @@ function portrait(id:number){
     })
   }
   // Scalp with a widow's peak, swept-back sections and sideburns.
-  if(id!==10)mesh.grid(64,16,(u,v)=>{
+  if(id!==10)mesh.grid(compact?56:128,compact?13:26,(u,v)=>{
     const a=u*2*PI,c=cos(a),front=clamp((c-.12)/.66)
-    const hairline=-73+73*clamp(1+c)+front*(id===0?43:62)+3*sin(7*a)+2*cos(13*a)
-    const y=blend(hairline,119,v),strand=a+.23*v+.11*sin(a*2)*v
+    const hairline=-73+73*clamp(1+c)+front*((id===0?40:56)+7*sin(2*a+id)+4*cos(5*a+id))+3*sin(7*a)+2*cos(13*a)
+    const y=blend(hairline,119,v),strand=a+(.24+.19*sin(id))*v+.13*sin(a*2)*v+.025*sin(10*v+id)
     const lock=sin(17*strand)+.5*sin(33*strand)
-    const crown=min(1,(1-v)*16)*(.82+.18*clamp(v*9))
+    const crown=min(1,(1-v)*16)*(.96+.04*clamp(v*9))
     const radius=(section(y,1)*width+(slim?11:5)+2*lock)*crown
     const d=section(y,3)-section(y,2),extra=slim?19:7
     return [sin(a)*radius,y+v*extra,section(y,2)+d*.5-c*(d*.5+extra+2*lock)*crown,
-      rgb(locks,.89+.18*lock+.11*cos(59*a))]
+      rgb(locks,1+.23*lock+.16*cos(53*strand)+.19*sin(v*PI))]
   })
+  // Tapered, swept locks share the portrait buffer and its draw call.
+  if([0,1,5,6,11].includes(id)){
+    const count=compact?8:15
+    for(let i=0;i<count;i++)mesh.grid(compact?5:8,compact?6:11,(u,v)=>{
+      const a=u*PI*2,k=i/(count-1),side=id%2?1:-1
+      const angle=side*(-.94+1.88*k+.36*v)
+      const h=(id===0?34:id===1?53:48)+7*sin(k*5+id)+2*sin(17*i)
+      const y=blend(h,94,v),w=(7+3*sin(v*PI))*min(1,.32+v*6)
+      const d=section(y,3)-section(y,2),extra=slim?19:8
+      const radius=section(y,1)*width+(slim?11:6)
+      return [sin(angle)*(radius+w*.52)+sin(a)*w,y+v*extra,
+        section(y,2)+d*.5-cos(angle)*(d*.5+extra+1+w*.34)-cos(a)*w*.48,
+        rgb(locks,.94+.21*cos(a)+.19*sin(i*17)+.1*sin(v*5+i))]
+    })
+  }
   if(id===2||id===3)hat(mesh,id===2)
   if(id===7){
     // Stitched felt brim with a shallow wave and a pinched crown.
@@ -219,18 +244,18 @@ function ponytail(){
 
 /** Head pivot between the ears. Only eyelids, gaze and tied hair move separately. */
 export function head(b:Painter,id:number,dye:number,sway:number,t:number){
-  b.sculpt('portrait'+id,()=>portrait(id),0,0,0,1,1,1,0xffffff,8)
+  b.sculpt('portrait'+id,()=>portrait(id,b.compact),0,0,0,1,1,1,0xffffff,8)
   const blink=clamp((abs((t+id*1.13)%4.3-.17)-.018)/.068)
-  const gaze=.00066*sin(t*.87+id)
+  const gaze=.00125*Math.tanh(4*sin(t*.97+id))
   for(const s of [-1,1]){
-    b.at(s*.032,0,-.085,-s*.31,()=>{
+    if(!b.distant)b.at(s*.032,0,-.085,-s*.31,()=>{
       if(blink>.02){
-        b.ball(0,0,0,.031,.0108*blink,.011,0xac9786,8)
-        b.ball(gaze-.0019*s,.0007,-.005,.012,.010*blink,.004,0x39251f,8)
+        b.ball(0,0,0,.030,.0098*blink,.011,0xb8aa9f,8)
+        b.ball(gaze-.0019*s,.0007,-.005,.0128,.0097*blink,.004,iris[id],8)
         b.ball(gaze-.0019*s,.0007,-.007,.006,.007*blink,.002,0x160f0d,8)
-        b.ball(gaze-.0019*s-.0015,.002,-.008,.0018,.002*blink,.001,0xe9e6d3,8)
+        b.ball(gaze-.0019*s-.0015,.002,-.008,.002,.002*blink,.001,0xffffff,4)
       }
-      b.ball(0,blink*.0056-.0006,-.004,.032,.0026,.004,hair[id],8,0,0,s*.07)
+      b.ball(0,blink*.005-.0006,-.005,.031,.0021,.004,hair[id],8,0,0,s*.07)
     })
     if(id===1||id===3){
       b.ball(s*.073,.007,-.055,.012,.128,.018,hair[id],6,0,-.12,s*.055)
@@ -239,8 +264,6 @@ export function head(b:Painter,id:number,dye:number,sway:number,t:number){
   }
   if(id===0){
     b.sculpt('hood',hood,0,0,0,1,1,1,dye)
-    for(let i=0;i<7;i++)b.ball(-.033+.005*i,.049+.005*sin(4*i),-.091-.001*i,
-      .007,.06+.014*sin(3*i),.009,hair[id],6,0,.08,-.53+.041*i)
   }
   if(id===1||id===3){
     const high=id===1
@@ -253,10 +276,11 @@ export function head(b:Painter,id:number,dye:number,sway:number,t:number){
     b.cyl(0,.052,.005,.19,.049,.24,0x813427,6,0,-.055)
     b.cyl(0,.042,.005,.192,.006,.242,0xc69562,6,0,-.055)
     b.ball(-.048,.043,.111,.063,.061,.07,0x702f27)
+    b.ball(0,-.099,-.079,.079,.059,.058,hair[id],6)
     for(const s of [-1,1]){
       b.pad(-.048,.001,.128,.028,.133,.016,0x813427,6,0,-.2,s*.36)
       b.ball(.017*s,-.055,-.105,.046,.018,.017,hair[id],6,0,0,-s*.32)
-      b.ball(.031*s,-.09,-.06,.064,.091,.087,hair[id],6,0,.32,-s*.39)
+      b.ball(.022*s,-.087,-.068,.078,.077,.078,hair[id],6,0,.32,-s*.39)
     }
   }
   if(id===5||id===8||id===10){

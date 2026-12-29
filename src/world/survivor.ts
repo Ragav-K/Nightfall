@@ -8,6 +8,7 @@ import {bodyCycle,footTarget,limitRadius,mix,tau,type Joint,type Pose} from './g
 export type {Pose} from './gait'
 
 const sides=[-1,1]
+const accents=[0x55484c,0xb79c75,0x424d51,0xbeada1,0x967343,0x904e3a,0x677658,0x9c7253,0xb58648,0xf0be62,0x83898c,0x477772]
 // Solve the common two-link triangle in the plane of the target and a preferred bend direction.
 // Knees bend toward the toes. Elbows bend outward and back to clear the body.
 function hinge(root:Joint,end:Joint,length:number,x:number,y:number,z:number):Joint{
@@ -51,14 +52,15 @@ function leg(b:Painter,s:number,phase:number,root:Joint,pose:Pose,effort:number,
 function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:number,lean:number,pose:Pose,duck:number,free:number,slim:boolean){
   const {run,pitch,side,forward}=pose
   const aim=s===1?pose.torch:0
-  const shoulderPos={x:s*shoulder,y:.481,z:0}
+  const drive=s*effort*forward*Math.sin(phase-.34)
+  const shoulderPos={x:s*shoulder,y:.481+drive*(.006+.008*run),z:0}
   // Opposite arm leads the striking foot. The forearm follows a little
   // later and folds much more tightly on the forward drive of a run.
   const arc=effort*(.42+.365*run-.13*duck)*(.72+.28*free)
   const swing=(forward*Math.cos(phase-.17)+side*.45*Math.sin(phase-.17))*s
-  const upper=lean-.143-.126*run+swing*arc
+  const upper=lean-.143-.126*run+swing*arc+.043*drive*swing*swing
   const bend=.33+.102*duck+.20*effort+.82*run+effort*(.126+.16*run)*s*(forward*Math.cos(phase-.52)+side*.4*Math.sin(phase-.52))
-  const wrist=upper+bend
+  const wrist=upper+bend-.072*drive-.045*effort*Math.sin(2*phase-.62)
   const elbow={
     x:s*(shoulder+.043+.036*run+.02*duck),y:shoulderPos.y-.29*Math.cos(upper),z:-.29*Math.sin(upper)
   }
@@ -98,12 +100,15 @@ function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:n
 /** All cosmetic gear is independent of the secret role. Front is local -Z. */
 export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:number,time:number,pose:Pose){
   const id=p.avatar,dye=parseInt(p.color.slice(1),16),trim=shade(dye,.62)
+  const binding=id===0?trim:id===1||id===3||id===6||id===10?webbing:accents[id]
   const slim=id%2===1
   const scale=[1,.9,1.036,.926,1.025,.947,.959,.971,1.01,.908,1.036,.935][id],shoulder=.204*scale
   const breath=Math.sin(time*(2.04+id%4*.064)+id*2.57)
   const body=bodyCycle(stride,effort,duck,pose)
-  const {free,twist,sway,roll,pelvis,tilt,x,z}=body
+  const {free,twist,sway,roll,pelvis,tilt,z}=body
   const hip=body.height+.0025*breath
+  const settle=(1-effort)*Math.sin(time*1.25+id)*.009
+  const x=body.x+settle
   const lean=body.lean+.0055*breath
   const old=b.finish
   b.finish=6
@@ -114,7 +119,7 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
     leg(b,s,phase<0?phase+1:phase,root,pose,effort,duck,free,slim)
   }
   b.at(x,hip,z,twist,()=>{
-    b.sculpt('shell',jacket,0,0,0,scale,1,1+.009*breath,dye)
+    b.sculpt('shell',jacket,0,0,0,scale,1,1+.009*breath,dye,9+id)
     b.cyl(0,.049,0,.389*scale,.053,.307,webbing)
     b.pad(0,.047,-.154,.088,.051,.019,hide,7)
     b.box(0,.048,-.166,.066,.039,.012,steel,7)
@@ -126,13 +131,13 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
     b.box(0,.515,-.138,.013,.092,.014,trim,6,0,.53)
     b.box(.006,.47,-.17,.011,.036,.007,steel,7,0,0,-.24)
     b.ball(0,.582,-.019,.163,.093,.171,webbing)
-    b.sculpt('collar',stormCollar,0,0,-.011,scale,1,1,dye)
-    b.ball(0,.566,.068,.324*scale,.116,.234,dye)
-    b.ball(0,.587,.086,.31*scale,.096,.224,trim)
+    b.sculpt('collar',stormCollar,0,0,-.011,scale,1,1,binding)
+    b.ball(0,.566,.068,.324*scale,.116,.234,binding)
+    b.ball(0,.587,.086,.31*scale,.096,.224,shade(binding,.78))
     for(const s of sides){
       b.pad(s*.155*scale,.045,-.066,.071,.098,.116,hide,7)
       b.box(s*.155*scale,.067,-.122,.063,.033,.011,webbing)
-      b.pad(s*.079*scale,.365,-.138,.108*scale,.123,.021,shade(dye,.81),6,-s*.25)
+      b.pad(s*.079*scale,.365,-.138,.108*scale,.123,.021,id%3===1?binding:shade(dye,.81),6,-s*.25)
       b.box(s*.079*scale,.411,-.151,.105*scale,.019,.012,trim,6,-s*.25)
       b.ball(s*.142*scale,.438,.018,.054,.282,.312,webbing)
       b.pad(s*.134*scale,.345,-.14,.045,.389,.027,webbing,6,0,.012,-s*.13)
@@ -143,7 +148,14 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
       b.cyl(s*.066,.552,-.137,.015,.007,.015,steel,7,0,1.57)
       b.cyl(s*.066,.506,-.148,.005,.099,.005,webbing,6,0,.216,-s*.066)
       b.cyl(s*.063,.459,-.159,.008,.024,.008,hide,7,0,.164,-s*.066)
-      const sleeves=[4,7,10].includes(id)?webbing:id===6||id===9?trim:dye
+      if(!b.distant){
+        const piping=accents[id]
+        b.box(s*.079*scale,.399,-.157,.098*scale,.004,.005,piping,6,-s*.25)
+        b.cyl(s*.079*scale,.41,-.161,.011,.006,.011,steel,7,0,1.57)
+        b.box(s*.126*scale,.297,-.158,.003,.152,.006,shade(webbing,1.45),6,0,.012,-s*.13)
+        if(id===9||id===6||id===10)b.box(s*.085*scale,.247,-.128,.124,.022,.012,piping,7,-s*.34)
+      }
+      const sleeves=id===4||id===7||id===10?webbing:id===6||id===9?trim:id===3||id===5?binding:dye
       arm(b,s,shoulder,sleeves,stride,effort,lean,pose,duck,free,slim)
     }
     if(id===8||id===11){
@@ -156,7 +168,7 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
     b.at(0,lag,-.01,-twist*.13,()=>pack(b,id,dye),.022*sway,-.02*sway)
     // Stabilise gaze while the chest bobs, twists and leans into a step.
     const pitch=lean-pose.pitch*.57+.009*breath-.012*Math.sin(stride*2)*effort
-    b.at(0,.727-.008*effort*Math.sin(2*stride-.96),-.038,-twist-.15*pose.turn+.017*breath,
+    b.at(0,.727+.012*effort*Math.cos(2*stride-.49-pose.run),-.038,-twist-.19*pose.turn+.017*breath+settle*2,
       ()=>head(b,id,dye,sway,time),pitch,-roll*.78)
   },-lean,roll)
   b.finish=old
