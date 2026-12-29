@@ -1,3 +1,4 @@
+import {bakeLighting,density} from './lighting'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type {GameMap} from '../../shared/maps'
@@ -28,36 +29,14 @@ function patina(){
 // Bake soft light pools and contact shadows once per loaded floor plan. Store
 // the faulty circuit separately so its entire light pool can flicker at runtime.
 function lightmap(map:GameMap){
-  const w=map.width*6,h=map.depth*6,rgba=new Uint8Array(w*h*4)
-  const shadows=[...map.obstacles,...map.walls]
-  for(let i=0;i<w*h;i++){
-    const x=(i%w+.5)/6-map.width/2,z=(Math.floor(i/w)+.5)/6-map.depth/2
-    let blue=0,red=0,unstable=0,shade=1
-    for(const lamp of map.lighting.lamps){
-      if(lamp.off)continue
-      const a=x-lamp.x,b=z-lamp.z
-      const strength=Math.max(0,1-(a*a+b*b)/35)**2.8
-      if(lamp.red)red+=strength
-      else if(lamp.flicker)unstable+=strength
-      else blue+=strength
-    }
-    for(const r of shadows){
-      const dx=Math.max(0,Math.abs(x-r.x)-r.w*.5),dz=Math.max(0,Math.abs(z-r.z)-r.d*.5)
-      const d=dx*dx+dz*dz
-      if(d<1)shade=Math.min(shade,.3+.7*(1-1/(1+18*d)))
-    }
-    rgba[4*i]=Math.min(255,red*225)
-    rgba[4*i+1]=Math.min(255,blue*225)
-    rgba[4*i+2]=Math.min(255,unstable*225)
-    rgba[4*i+3]=shade*255
-  }
-  const tex=new T.DataTexture(rgba,w,h)
+  const tex=new T.DataTexture(bakeLighting(map),map.width*density,map.depth*density)
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true
   return tex
 }
 
 export function makeMaterial(map:GameMap,preview=false){
   return new T.ShaderMaterial({
+    defines:{[map.id.toUpperCase()]:1},
     uniforms:{
       studio:{value:preview},
       clock:{value:0},day:{value:0},power:{value:0},
@@ -112,13 +91,61 @@ export function makeMaterial(map:GameMap,preview=false){
         float flash=1.-.83*step(.84,sin(clock*1.6))*step(.1,sin(clock*51.)+.45*sin(clock*114.));
         vec4 light=studio?vec4(0.,.36,0.,1.):texture2D(bake,p.xz/size+.5);
         float cold=light.g+light.b*mix(flash,1.,power),hot=light.r;
-        vec3 sky=vec3(.62,.88,1.)*cold+vec3(1.27,.20,.085)*hot;
+        #ifdef MANSION
+          vec3 tint=vec3(1.,.76,.48);
+        #elif defined(SCHOOL)
+          vec3 tint=vec3(.93,.98,.79);
+        #elif defined(PRISON)
+          vec3 tint=vec3(1.,.78,.52);
+        #elif defined(FACILITY)
+          vec3 tint=vec3(.44,.83,1.14);
+        #else
+          vec3 tint=vec3(.66,.9,1.);
+        #endif
+        vec3 sky=tint*cold+vec3(1.27,.24,.105)*hot;
+        float height=p.y;
+        #ifdef HOSPITAL
+          height+=2.4*step(p.z,-15.);
+        #endif
         float shade=.76+.24*N.y;
-        float occlusion=mix(1.,light.a,clamp(1.-p.y-.4*max(0.,-p.y),0.,1.));
+        float occlusion=mix(1.,light.a,clamp(1.-height,0.,1.));
         vec3 illumination=ambient*(.53+.54*day+.22*power)+sky*(.75+.22*day);
         float sparkle=0.;
+        // Direction of the nearest bright patch, derived from the baked light.
+        if(vFinish<3.5 && !studio){
+          #ifndef MOBILE
+          vec2 st=p.xz/size+.5;
+          vec3 deltaX=texture2D(bake,st+vec2(.55/size.x,0.)).rgb-light.rgb;
+          vec3 deltaZ=texture2D(bake,st+vec2(0.,.55/size.y)).rgb-light.rgb;
+          vec3 keyDir=normalize(vec3(dot(deltaX,vec3(5.)),1.,dot(deltaZ,vec3(5.))));
+          #else
+          vec3 keyDir=vec3(.35,.88,-.32);
+          #endif
+          illumination+=tint*.12*(1.-abs(N.y))+.07;
+          illumination*=.83+.30*max(0.,dot(N,keyDir));
+          sparkle=.07*noiseTex.b;
+        }
         if(vFinish>.5&&vFinish<3.5){
-          vec2 tile=fract((uv+.003*noiseTex.aa)/.72);
+          vec2 pattern=(uv+.003*noiseTex.aa)/.72;
+          if(vFinish>1.5&&vFinish<2.5){
+            #ifdef MANSION
+              pattern=uv/vec2(.205,2.6);
+              pattern.y+=fract(floor(pattern.x)*.618);
+              float grain=texture2D(weather,uv*vec2(2.6,.09)+noiseTex.r*.13).g;
+              rgb*=vec3(1.22,1.05,.88)*(.67+.65*grain);
+            #elif defined(PRISON)
+              pattern=uv/2.6;
+              rgb*=.68+.57*texture2D(weather,uv*1.7).b;
+            #elif defined(FACILITY)
+              pattern=uv/1.24;
+              vec2 rivet=abs(fract(pattern)-.5)-.43;
+              rgb*=.58+.42*smoothstep(.009,.025,length(rivet));
+            #elif defined(SCHOOL)
+              pattern=uv/.48;
+              rgb*=.8+.38*texture2D(weather,uv*1.6).a;
+            #endif
+          }
+          vec2 tile=fract(pattern);
           vec2 edge=min(tile,1.-tile);
           float seam=min(edge.x,edge.y);
           if(vFinish<1.5){
@@ -126,20 +153,26 @@ export function makeMaterial(map:GameMap,preview=false){
             float drip=texture2D(weather,vec2(uv.x*1.65,uv.y*.09)).y;
             float wear=smoothstep(.15,.31,dirt*.75+drip*.25);
             rgb*=mix(vec3(.31,.27,.22),vec3(1.),wear)*(.72+.32*drip);
-            rgb*=1.-.48*(1.-smoothstep(.0,.48,abs(p.y)));
+            rgb*=1.-.48*(1.-smoothstep(.0,.48,abs(height)));
             shade+=.12;
           }else{
-            rgb*=.61+.39*smoothstep(.0,.022+fwidth(uv.x)*.33,seam);
+            float aa=max(fwidth(pattern.x),fwidth(pattern.y));
+            float seamShade=1.-smoothstep(.0,.014+aa*.55,seam);
+            rgb*=1.-.46*seamShade*(1.-smoothstep(.03,.17,aa));
             if(vFinish<2.5){
               // Reflections of the ceiling pools on the wet linoleum.
-              vec2 proj=p.xz-(3.35-p.y)*V.xz/max(.115,V.y)+(noiseTex.ba-.5)*.23;
+              vec2 proj=p.xz-(3.35-height)*V.xz/max(.115,V.y)+(noiseTex.ba-.5)*.23;
               vec4 reflected=texture2D(bake,proj/size+.5);
               vec3 sheen=vec3(.52,.79,.93)*(reflected.g+reflected.b*flash)+vec3(1.,.16,.06)*reflected.r;
               float wet=smoothstep(.37,.68,dirt);
-              sparkle=wet;
+              #ifdef PRISON
+                wet*=.24;
+              #endif
+              sparkle=wet*.74;
+              sheen*=tint;
               if(any(greaterThan(abs(proj/size),vec2(.5))))sheen*=.12;
               illumination+=sheen*(.16+.73*wet)*pow(1.-max(0.,V.y),1.5);
-              float checker=mod(floor(uv.x/.72)+floor(uv.y/.72),2.);
+              float checker=fract(dot(floor(pattern),vec2(.413,.723)));
               rgb*=.89+checker*.11;
             }else{
               occlusion=1.;
@@ -182,10 +215,11 @@ export function makeMaterial(map:GameMap,preview=false){
           finalColor=tonal*lit+accent*rim*(studio?.74:.51)+spec*(metal?.28:skin?.046:.025);
           if(!studio){
             finalColor=mix(finalColor,vec3(dot(finalColor,vec3(.3,.59,.11))),.12);
-            finalColor*=mix(.57,.87,smoothstep(.0,.40,p.y+2.4*step(p.z,-15.)));
+            finalColor*=mix(.57,.87,smoothstep(.0,.40,height));
           }
         }
-        finalColor+=sparkle*pow(max(0.,dot(reflect(L,N),V)),35.)*torch;
+        finalColor+=sparkle*pow(max(0.,dot(reflect(L,N),V)),25.)*torch;
+        if(!studio)finalColor=finalColor/(1.+.22*max(vec3(0.),finalColor-.65));
         if(vFinish>3.5&&vFinish<5.5)finalColor=rgb*(vFinish<4.5?1.:flash);
         float haze=studio?0.:1.-exp(-.00185*dist*dist);
         finalColor=mix(finalColor,fogTone+.03*sky+.03*day,haze);

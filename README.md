@@ -35,6 +35,10 @@ Choose one of 12 survivors under **Character**. Clothing and equipment are cosme
 
 **Mafia** win when their side equals or outnumbers the other living players. Isolate targets, use hiding spots and deflect suspicion during discussion. A tied vote or a winning skip spares everyone.
 
+## Graphics on phones
+
+Nightfall adjusts 3D resolution as frame times change. Text and touch controls stay at screen resolution. If play still feels choppy, select **Low** in Settings. Shadows from walls and furniture are calculated when you first load a map and reused on later visits.
+
 ## Controls
 
 | Action | Keyboard and mouse | Phone |
@@ -85,7 +89,8 @@ Run `npm test` for rules, networking, character animation and collision tests. R
 | `npm run test:browser` | Four browser clients, role privacy, reconnection, voting and rematch |
 | `npm run test:mobile` | Touch input, phone layouts and orientation changes |
 | `npm run test:controls` | A 12-seat room, movement, hiding and evidence |
-| `npm run test:locations` | Select, load and walk through all four expansion maps after building |
+| `npm run test:locations` | Select, load and walk through all five maps after building |
+| `npm run test:locations -- --mobile` | Check the five maps with a touch viewport and verify the 3D pixel budget |
 | `npm run test:appearance` | Character close-ups and movement previews |
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for browser setup, map authoring and planned features.

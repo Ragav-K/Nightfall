@@ -14,6 +14,7 @@ http.listen(0,'127.0.0.1')
 await once(http,'listening')
 let browser,page,me,state
 const errors=[]
+const mobile=process.argv.includes('--mobile')
 const wait=async (fn,label)=>{
   const start=Date.now()
   while(!fn()){
@@ -23,9 +24,9 @@ const wait=async (fn,label)=>{
 }
 try {
   browser=await launch()
-  for(const map of MapManager.list().slice(1)){
+  for(const map of MapManager.list()){
     state=me=undefined
-    page=await browser.newPage({viewport:{width:1152,height:720}})
+    page=await browser.newPage(mobile?{isMobile:true,hasTouch:true,deviceScaleFactor:2,viewport:{width:844,height:390}}:{viewport:{width:1152,height:720}})
     page.setDefaultTimeout(30000)
     page.on('pageerror',err=>errors.push(err.message))
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
@@ -49,7 +50,12 @@ try {
     await page.keyboard.down('w')
     await wait(()=>me.z<start-.5,'walking')
     await page.keyboard.up('w')
-    await capture(page,map.id)
+    if(mobile){
+      await page.locator('.nf-stick-look').waitFor()
+      const pixels=await page.locator('.nf-world canvas').evaluate(c=>c.width*c.height)
+      assert.ok(pixels>0&&pixels<=640000)
+    }
+    await capture(page,(mobile?'mobile-':'')+map.id)
     assert.deepEqual(errors,[])
     console.log(map.name,'passed')
     await page.close()

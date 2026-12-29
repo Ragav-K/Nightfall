@@ -17,7 +17,7 @@ export function drawInterior(scene:Scene,b:Painter,map:GameMap){
   const [wall,panel,trim,floor,accent]=palette[map.id]
   const mansion=map.id==='mansion',school=map.id==='school',lab=map.id==='facility'
   const half=Math.PI/2
-  b.box(0,-.1,0,map.width,.2,map.depth,floor,mansion?1:2)
+  b.box(0,-.1,0,map.width,.2,map.depth,floor,2)
   b.box(0,3.55,0,map.width,.2,map.depth,wall,3)
   for(const r of map.walls){
     const length=Math.max(r.w,r.d)

@@ -27,14 +27,18 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
   const env=environments[map.environment]
   const scene=new T.Scene()
   scene.background=new T.Color(map.lighting.fog)
-  const renderer=new T.WebGLRenderer({antialias:read().quality==='high',powerPreference:'high-performance'})
+  const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
+  const renderer=new T.WebGLRenderer({antialias:!mobile&&read().quality==='high',powerPreference:'high-performance'})
   const canvas=renderer.domElement
   canvas.setAttribute('aria-label','Third-person view of '+map.name)
   canvas.tabIndex=-1
   root.append(canvas)
   const camera=new T.PerspectiveCamera(64,1,.042,85)
   const material=makeMaterial(map)
+  if(mobile)material.defines.MOBILE=1
   const uniforms=material.uniforms
+  const frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),bounds=new T.Sphere()
+  let scale=1,samples=0,elapsed=0,fastWindows=0
   const effects=env.draw(scene,new Painter(scene,material),map)
   const actors=new Painter(scene,material,true)
   const contact=new GroundShadows(scene)
@@ -47,8 +51,11 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     width=root.clientWidth||1;height=root.clientHeight||1
     if(portrait!==(height>width))touch.reset()
     portrait=height>width
-    renderer.setPixelRatio(Math.min(devicePixelRatio,{low:.66,medium:1,high:1.6}[read().quality]))
-    renderer.setSize(width,height)
+    const limit={low:.66,medium:1,high:1.6}[read().quality]
+    const ratio=mobile?Math.min(limit,Math.sqrt(640000/(width*height)))*scale:limit
+    renderer.setDrawingBufferSize(width,height,Math.min(devicePixelRatio,ratio))
+    canvas.style.width=width+'px'
+    canvas.style.height=height+'px'
     effects.res.value=canvas.height
     camera.aspect=width/height
     camera.updateProjectionMatrix()
@@ -144,6 +151,17 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     const night=s.phase==='night'
     const me=s.players.find(p=>p.id===s.me)!
     const dt=Math.max(0,Math.min(.095,(ms-last)*.001)),time=ms*.001
+    if(mobile&&night&&!document.hidden&&ms>last&&ms-last<300){
+      elapsed+=ms-last
+      samples++
+      if(elapsed>=1600){
+        const average=elapsed/samples
+        fastWindows=average<24?fastWindows+1:0
+        const next=average>37?Math.max(.68,scale-.12):fastWindows>=3?Math.min(1,scale+.08):scale
+        if(next!==scale){scale=next;fastWindows=0;resize()}
+        samples=elapsed=0
+      }
+    }
     last=ms
     if(night&&round!==s.round){round=s.round;yaw=me.yaw;pitch=.125;motions.clear()}
     if(active()){
@@ -176,6 +194,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.rotation.set(-pitch-.058,-yaw,0,'YXZ')
     camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     uniforms.source.value.set(m.x,focus-.25,m.z)
     if(me.flashlight&&me.alive&&!me.hidden)uniforms.beam.value.set(dx*Math.cos(pitch),-Math.sin(pitch),dz*Math.cos(pitch))
     else uniforms.beam.value.set(0,0,0)
@@ -204,6 +223,9 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
       const a=motions.get(p.id)!
       if(local&&(view.firstPerson||a.hide>.91))continue
       const base=floor(a.x,a.z)
+      bounds.center.set(a.x,base+1,a.z)
+      bounds.radius=1.75
+      if(!local&&!frustum.intersectsSphere(bounds))continue
       // Fade people between the camera and the local avatar in a crowded
       // corridor. The projected segment ends at the avatar, never beyond it.
       const ax=a.x-cx,az=a.z-cz
@@ -244,7 +266,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
   }
   function render(ms:number){
     try {
-      tick(ms)
+      if(!document.hidden)tick(ms)
       frame=requestAnimationFrame(render)
     } catch(error){
       console.error(error)
