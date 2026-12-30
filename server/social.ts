@@ -8,8 +8,12 @@ type Sighting={place:string; at:number}
 interface Memory {
   round:number
   seen:Map<string,Sighting>
-  attack?:{id:string; place:string}
+  attack?:{id:string; place:string; round:number}
   accusation?:string
+  reply?:string
+  checked?:string
+  response?:{id:string;text:string;directed:boolean}
+  answered?:boolean
 }
 // A member's stats object is replaced on rematch. Reset last night's
 // locations on a new round, but retain direct witnesses until the rematch.
@@ -34,7 +38,7 @@ export function rememberAttack(room:Room,p:Member,attacker:Member,now:number){
   const place=roomAt(room.map,attacker.view)
   const m=memory(p,room.round)
   m.seen.set(attacker.id,{place,at:now})
-  m.attack={id:attacker.id,place}
+  m.attack={id:attacker.id,place,round:room.round}
   p.suspect=attacker.id
 }
 
@@ -53,6 +57,31 @@ function pressure(lines:Member['messages'],name:string){
   return voters.size
 }
 
+// Use only this bot's own observations. Never answer a question about where
+// someone is by looking up that player's current (possibly hidden) position.
+function answer(room:Room,p:Member,m:Memory){
+  for(let i=p.messages.length-1;i>=0;i--){
+    const line=p.messages[i]
+    if(line.round!==room.round||line.channel!=='meeting')continue
+    const author=room.members.get(line.from)
+    if(!author||author.view.bot)continue
+    const question=line.text.toLowerCase().trim().replace(/[?!.]+$/,'')
+    const name=p.view.name.toLowerCase()
+    const directed=question.startsWith(name+', ')||question.startsWith(name+' ')
+    const body=directed?question.slice(name.length).replace(/^,?\s+/,''):question
+    const target=body.match(/^(?:did (?:anyone|you) see|anyone see|who saw|where was) (.+)$/)?.[1]
+    const latest=directed&&body==='who did you see'
+    if(!target&&!latest)continue
+    const seen=[...m.seen].filter(([id])=>latest||room.members.get(id)?.view.name.toLowerCase()===target)
+      .sort((a,b)=>b[1].at-a[1].at)[0]
+    if(!seen)return
+    const person=room.members.get(seen[0])!.view
+    const text='I saw '+person.name+' in '+seen[1].place+'.'
+    if(!directed&&p.messages.slice(i+1).some(msg=>msg.text.startsWith('I saw '+person.name+' in ')))return
+    return {id:line.id,text,directed}
+  }
+}
+
 function decision(room:Room,p:Member){
   const m=memory(p,room.round)
   const lines=p.messages.filter(line=>line.channel==='meeting'&&line.round===room.round&&line.from!==p.id)
@@ -60,7 +89,7 @@ function decision(room:Room,p:Member){
   const candidates=room.living.map(q=>q.view).filter(v=>v.id!==p.id&&!allies.has(v.id))
   const sure=candidates.find(v=>v.id===m.attack?.id)??candidates.find(v=>v.id===p.suspect)
   if(sure){
-    const text=sure.id===m.attack?.id?`I saw ${sure.name} attack in ${m.attack.place}.`:
+    const text=sure.id===m.attack?.id?`I saw ${sure.name} attack in ${m.attack.place}${m.attack.round!==room.round?' on night '+m.attack.round:''}.`:
       `I checked ${sure.name} and got Mafia.`
     return {vote:sure.id,text}
   }
@@ -108,6 +137,17 @@ function decision(room:Room,p:Member){
 export function socialTurn(room:Room,p:Member,now:number){
   const voting=room.phase==='voting'
   if(!(voting||room.phase==='discussion')||p.vote)return
+  const m=memory(p,room.round)
+  const last=p.messages.at(-1)?.id
+  if(!voting&&!m.answered&&last!==m.checked){
+    m.checked=last
+    m.response=answer(room,p,m)
+  }
+  const response=!m.answered&&!p.suspect?m.response:undefined
+  if(!voting&&response&&response.id!==m.reply&&(response.directed||p.nextAction!==Infinity)){
+    m.reply=response.id
+    p.nextAction=now+randomInt(1100,2400)
+  }
   if(!p.nextAction){
     const window=voting?room.config.voting:room.config.discussion
     const opener=!voting&&room.living.find(q=>q.view.bot)===p
@@ -126,7 +166,9 @@ export function socialTurn(room:Room,p:Member,now:number){
   }
   p.nextAction=Infinity
   const recent=p.messages.filter(m=>m.channel==='meeting'&&m.round===room.round)
-  if(recent.length>=5&&!p.suspect)return
-  const {text}=decision(room,p)
+  if(recent.filter(line=>room.members.get(line.from)?.view.bot).length>=5&&!p.suspect)return
+  const reply=response&&m.reply===response.id?response:undefined
+  const {text}=reply??decision(room,p)
+  if(reply)m.answered=true
   if(text&&!recent.some(m=>m.text===text))room.act(p,{type:'chat',channel:'meeting',text},now)
 }

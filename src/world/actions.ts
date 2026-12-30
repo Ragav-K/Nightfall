@@ -29,6 +29,14 @@ function ease(from:number,to:number,t:number){
   return x*x*(3-2*x)
 }
 
+// One track drives the fingertips, contact sounds, physical buttons and lamps.
+export const taskPresses=[.31,.48,.71] as const
+export const keyPosition=(i:number)=>-.21+i*.13
+export function keyDepth(index:number,t:number){
+  const center=taskPresses[index]
+  return 1-ease(0,.08,Math.abs(t-center))
+}
+
 /** Time is supplied by the presentation layer. There is no motion state to
  * advance here, so a slow frame or a late packet lands on the same pose. */
 export function actionPose(frame:ActionFrame,clearance:number,duck:number):ActionPose|undefined{
@@ -49,17 +57,17 @@ export function actionPose(frame:ActionFrame,clearance:number,duck:number):Actio
   let lean=.13,twist=0,roll=0,gaze=-.21,step=0,lift=0,fall=0
   if(frame.kind==='task'){
     // A palm steadies the operator while the free hand makes three presses.
-    const taps=ease(.21,.31,p)*ease(.41,.31,p)+ease(.39,.48,p)*ease(.57,.48,p)+ease(.59,.71,p)*ease(.79,.71,p)
-    const sweep=ease(.3,.47,p)-.7*ease(.5,.68,p)
+    const taps=keyDepth(0,p)+keyDepth(1,p)+keyDepth(2,p)
+    const sweep=ease(taskPresses[0],taskPresses[1],p)+ease(taskPresses[1],taskPresses[2],p)
     hip.y-=low?.071:.015
-    hip.x=-.03+.046*sweep
+    hip.x=-.03+.028*sweep
     lean=(low?.34:.17)+.035*taps
-    twist=-.14+.1*sweep
+    twist=-.14+.06*sweep
     roll=.045-.06*sweep
     gaze=low?-.46:-.22
-    left.x=-.185+.21*sweep
-    left.y=(low?1.08:1.29)-.08*duck+.046*Math.sin(14*p)
-    left.z+=.088*(1-taps)
+    left.x=keyPosition(sweep)
+    left.y=low?1.14-.084*taps:1.25+.023*(1-taps)
+    left.z+=(low?.11:.073)*(1-taps)
     left.pitch=(low?-.24:.25)+.18*taps
     right.y=(low?1.09:1.16)-.1*duck
   }else if(frame.kind==='door'){

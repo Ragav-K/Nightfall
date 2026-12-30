@@ -5,7 +5,7 @@ import {MapManager,canSee,distance,type GameMap} from '../../shared/maps'
 import type {Send,Snapshot} from '../../shared/types'
 import {makeMaterial,Painter} from './paint'
 import {drawHospital,elevation,drawDoor} from './hospital'
-import {Playback,actionTransform} from './playback'
+import {Playback,actionTransform,doorTravel} from './playback'
 import {cabinetFront,taskLights} from './furnish'
 import {survivor} from './survivor'
 import {InputBuffer,Motion,follow,type Control} from './motion'
@@ -234,15 +234,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
       const open=s.openDoors.includes(door.o.id)
       const clip=playback.fixtures.get(door.o.id)
       door.t=!open?0:clip?Math.max(door.t,T.MathUtils.smoothstep(clip.progress,.31,.87)):follow(door.t,1,11,dt)
-      if(open&&door.t<.999){
-        // A player can enter as soon as the door opens on the server.
-        // Move both panels out of the way before the avatar crosses them.
-        for(const a of motions.values()){
-          const x=Math.abs(a.x-door.o.x),z=Math.abs(a.z-door.o.z)
-          const vertical=door.o.bounds!.w<1
-          if((vertical?x:z)<.59)door.t=Math.max(door.t,Math.min(1,((vertical?z:x)+.47)/1.33))
-        }
-      }
+      if(open&&door.t<.999)door.t=doorTravel(door.o.bounds!,motions.values(),door.t)
       env.door(actors,door.o,door.t)
     }
     for(const p of s.players){

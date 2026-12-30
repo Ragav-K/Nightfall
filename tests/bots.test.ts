@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Room} from '../server/room'
 import {Member} from '../server/rules'
-import {playNight} from '../server/bots'
+import {passingPoint,playNight} from '../server/bots'
 import {MapManager,walkable} from '../shared/maps'
 
 function practice(map:string){
@@ -17,6 +17,19 @@ function practice(map:string){
   room.tick(8000,.05)
   return {room,bots,host}
 }
+
+test('two approaching bots keep to opposite sides of an open doorway',()=>{
+  const {room,bots:[left,right]}=practice('hospital')
+  Object.assign(left.view,{x:8,z:20,moving:true,vx:2})
+  Object.assign(right.view,{x:10,z:20,moving:true,vx:-2})
+  assert.equal(passingPoint(room,left.view,right.view,[right]),undefined)
+  room.openDoors.push('triage-door')
+  const a=passingPoint(room,left.view,right.view,[right])
+  const b=passingPoint(room,right.view,left.view,[left])
+  assert.ok(a&&b&&a.z-b.z>1)
+  assert.ok(walkable(room.map,a,room.openDoors)&&walkable(room.map,b,room.openDoors))
+  assert.equal(passingPoint(room,left.view,right.view,[]),undefined)
+})
 
 test('bots explore every location using the normal doors, interactions and movement rules',t=>{
   let seed=39
@@ -39,7 +52,9 @@ test('bots explore every location using the normal doors, interactions and movem
     opened+=room.openDoors.length
     keys+=bots.filter(b=>b.keys.size).length
   }
-  assert.ok(opened&&keys&&hides)
+  assert.ok(opened>0,'bots should open doors')
+  assert.ok(keys>0,'bots should collect keys')
+  assert.ok(hides>0,'bots should take cover')
 })
 
 test('Mafia cannot track hidden players or see through walls, and wait for an isolated target',()=>{

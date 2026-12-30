@@ -1,4 +1,4 @@
-import {bodyReach,clearance,type GameMap} from '../../shared/maps'
+import {bodyReach,clearance,type GameMap,type Point,type Rect} from '../../shared/maps'
 import type {ActionCue,Snapshot} from '../../shared/types'
 import {actionDuration,type ActionFrame} from './actions'
 import {angleDelta,type Motion} from './motion'
@@ -9,6 +9,20 @@ const contact={door:.59,task:.62,hide:.56,exit:.56,kill:.8,fall:0}
 function ease(a:number,b:number,t:number){
   const f=clamp((t-a)/(b-a))
   return f*f*(3-2*f)
+}
+
+// Only bodies crossing this opening can push the panels ahead of the latch
+// animation. Another doorway may share either axis, even across a wall.
+export function doorTravel(bounds:Rect,players:Iterable<Point>,opening:number){
+  const vertical=bounds.w<bounds.d
+  for(const player of players){
+    const x=Math.abs(player.x-bounds.x),z=Math.abs(player.z-bounds.z)
+    const across=vertical?z:x
+    if((vertical?x:z)<.59&&across<Math.max(bounds.w,bounds.d)/2){
+      opening=Math.max(opening,Math.min(1,(across+.47)/1.33))
+    }
+  }
+  return opening
 }
 export interface Clip extends ActionFrame {
   cue:ActionCue
@@ -64,6 +78,39 @@ export class Playback {
 // also covers a server correction partway through the movement.
 export function actionTransform(clip:Clip,m:Motion,map:GameMap,doors:string[]){
   const {cue,turn,travel,kind}=clip
+  // Approach the control face, not the centre of the solid cabinet. On
+  // oblique approaches the body steps sideways while the hands align.
+  if(cue.fixture){
+    const prop=map.props.find(o=>o.object===cue.fixture)
+    const door=kind==='door'?map.objects.find(o=>o.id===cue.fixture)?.bounds:undefined
+    const fixture=prop??door
+    if(fixture){
+      const normal=prop?prop.yaw:fixture.w<fixture.d?
+        (m.x<fixture.x?-Math.PI/2:Math.PI/2):(m.z<fixture.z?Math.PI:0)
+      const nx=Math.sin(normal),nz=Math.cos(normal)
+      const front=(Math.abs(nx)>.5?fixture.w:fixture.d)*.5
+      const gap=(m.x-fixture.x)*nx+(m.z-fixture.z)*nz-front
+      if(gap>.18){
+        const tx=fixture.x+nx*(front+contact[kind]),tz=fixture.z+nz*(front+contact[kind])
+        const portion=travel*(1-m.effort)*Math.min(1,1.35/Math.max(.01,Math.hypot(tx-m.x,tz-m.z)))
+        const t=Math.min(portion,bodyReach(map,m,{x:tx,z:tz},doors))
+        let x=m.x+(tx-m.x)*t,z=m.z+(tz-m.z)*t
+        const advance=Math.hypot(x-m.x,z-m.z)
+        const room=clearance(map,{x,z},doors)
+        clip.distance=gap+(contact[kind]-gap)*t
+        // Only the local survivor can enter a hollow locker. Stop short of
+        // the back panel and never cross a wall or modify gameplay coordinates.
+        if((kind==='hide'||kind==='exit')&&prop&&(prop.model==='locker'||prop.model==='cupboard')&&
+          Math.hypot(x-tx,z-tz)<.06){
+          const progress=kind==='hide'?clip.progress:1-clip.progress
+          const inside=ease(.35,.84,progress)*(front+contact[kind]-.12)
+          x-=nx*inside
+          z-=nz*inside
+        }
+        return {x,z,yaw:m.yaw+angleDelta(m.yaw,-normal)*turn,clearance:room,advance}
+      }
+    }
+  }
   const heading=m.yaw+angleDelta(m.yaw,cue.yaw)*turn
   const dx=Math.sin(cue.yaw),dz=-Math.cos(cue.yaw)
   const reach=cue.distance??0

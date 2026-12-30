@@ -74,7 +74,7 @@ function available(room:Room,p:Member,o:MapObject){
   }
 }
 
-function plan(room:Room,p:Member,n:Night,now:number){
+function plan(room:Room,p:Member,n:Night,now:number,visible:Member[]){
   const map=room.map,v=p.view
   const passable=map.objects.filter(o=>o.kind==='door'&&(room.openDoors.includes(o.id)||available(room,p,o))).map(o=>o.id)
   let destination:Point|undefined
@@ -102,10 +102,15 @@ function plan(room:Room,p:Member,n:Night,now:number){
         case 'cctv':score=now>room.endsAt-room.config.night*1000+8000?14:0;break
         case 'hide':
           if(d>9||now<room.endsAt-room.config.night*1000+8500)continue
+          // A cautious or winded survivor may stop in cover between errands.
+          // Avoid giving away a hiding spot in front of another player.
+          if(!n.danger&&p.role!=='Mafia'&&visible.some(q=>distance(q.view,o)<4))continue
           if(!n.danger&&Math.random()>.05+.09*n.caution)continue
-          score=n.danger?35:12
+          score=n.danger?35:12+7*n.caution+(p.stamina<42?6:0)
       }
-      // Change direction away from a known threat, not toward a nearer task.
+      // Spread out if someone in sight is already working at this spot.
+      if((o.kind==='task'||o.kind==='clue'||o.kind==='cctv')&&visible.some(q=>
+        !q.view.moving&&distance(q.view,o)<1.7&&canSee(map,q.view,o,room.openDoors)))score-=16
       if(n.danger)score+=Math.min(14,distance(o,n.danger)-distance(v,n.danger))*1.7
       score+=between(-10,10)-d*(n.danger?1.9:.43)
       if(score>best){n.goal=o;best=score}
@@ -192,12 +197,40 @@ function observe(room:Room,p:Member,n:Night,now:number){
     n.anchor=position(v)
     n.lastProgress=now
   }
-  if(!p.path.length||now>=p.nextPlan||now-n.lastProgress>1400)plan(room,p,n,now)
+  if(p.path.length&&now-n.lastProgress>1400&&n.goal){
+    n.cooldown.set(n.goal.id,now+between(3000,6000))
+    release(p,n)
+  }
+  if(!p.path.length||now>=p.nextPlan||now-n.lastProgress>1400)plan(room,p,n,now,visible)
   const next=p.path[0]
   if(!next)return
   const door=room.map.objects.find(o=>o.kind==='door'&&available(room,p,o)&&distance(v,o)<1.15&&
     canSee(room.map,v,o,room.openDoors)&&!canSee(room.map,v,next,room.openDoors))
-  if(door)use(room,p,n,door,now)
+  if(door){use(room,p,n,door,now);return}
+  if(!n.chase&&visible.length){
+    const detour=passingPoint(room,v,next,visible)
+    if(detour)p.path.unshift(detour)
+  }
+}
+
+// Two approaching players each keep right. Check both legs of the short
+// detour against the same walls and furniture that constrain actual movement.
+export function passingPoint(room:Room,v:Point,next:Point,visible:Member[]){
+  const length=distance(v,next)
+  if(length<1.6)return
+  const x=(next.x-v.x)/length,z=(next.z-v.z)/length
+  for(const {view:q} of visible){
+    const dx=q.x-v.x,dz=q.z-v.z
+    const along=x*dx+z*dz,across=x*dz-z*dx
+    if(along<.25||along>2.2||Math.abs(across)>.72)continue
+    if((q.vx??0)*x+(q.vz??0)*z>1.2)continue
+    const offset=across>.14?-1:1
+    const side=offset*(q.moving?.62:.96)
+    const forward=Math.min(along,1.15)
+    const point={x:v.x+forward*x-side*z,z:v.z+forward*z+side*x}
+    if(bodyReach(room.map,v,point,room.openDoors,.49)===1&&
+      bodyReach(room.map,point,next,room.openDoors,.49)===1)return point
+  }
 }
 
 export function playNight(room:Room,p:Member,now:number){

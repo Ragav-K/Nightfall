@@ -43,6 +43,27 @@ test('an eyewitness recalls the location, prioritizes the attacker and forgets o
   assert.equal(vote(),'skip')
 })
 
+test('direct questions get one delayed reply based on the last sighting, even after speaking',()=>{
+  const {room,bot,ray,raymond,lea,claim}=meeting()
+  lea.view.bot=false
+  Object.assign(ray.view,{x:0,z:20})
+  rememberSighting(room,bot,ray,44000)
+  ray.view.z=-23
+  bot.nextAction=Infinity
+  claim(lea,'Bell, did you see Raymond?')
+  socialTurn(room,bot,50000)
+  assert.equal(bot.nextAction,Infinity)
+  claim(lea,'Bell, did you see Ray?')
+  socialTurn(room,bot,51000)
+  assert.ok(bot.nextAction>51000&&bot.nextAction<54000)
+  socialTurn(room,bot,54000)
+  assert.equal(bot.messages.at(-1)?.text,'I saw Ray in Reception.')
+  rememberSighting(room,bot,raymond,55000)
+  claim(lea,'Bell, who did you see?')
+  socialTurn(room,bot,56000)
+  assert.equal(bot.nextAction,Infinity)
+})
+
 test('votes use current independent accusations and respect private detective checks',()=>{
   const {bot,ray,raymond,lea,claim,vote}=meeting()
   bot.role='Detective'

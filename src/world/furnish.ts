@@ -1,5 +1,6 @@
 import type {GameMap,Prop} from '../../shared/maps'
 import {Painter} from './paint'
+import {keyDepth,keyPosition,taskPresses} from './actions'
 
 const steel=0xb3b8b3,iron=0x56605e,black=0x202424,pale=0xeee8d4,blue=0x427573,brass=0xcb9d64
 const half=Math.PI/2
@@ -90,8 +91,10 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
   const object=map.objects.find(o=>o.id===p.object)
   switch(model){
     case 'locker':case 'cupboard':{
-      // The dark recess stays static. The two leaves are drawn separately.
-      b.box(0,1,0,w,2,d,0x131b1d)
+      // Leave space behind the hinged doors for the private entry animation.
+      b.box(0,1,-front+.022,w,2,.044,0x101619)
+      for(const side of [-1,1])b.box(side*(w*.5-.021),1,0,.042,2,d,iron)
+      b.box(0,.022,0,w,.044,d,iron)
       if(!object)cabinetFront(b,w,front,model==='locker',0)
       b.box(0,2,0,w+.04,.069,d+.076,steel)
       break
@@ -187,7 +190,10 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
         b.cyl(0,1.095,-.3,.045,.35,.045,steel)
         b.box(0,1.25,-.2,.053,.046,.24,steel)
       }
-      if(object){
+      if(object?.kind==='task'){
+        b.box(-.08,.962,front-.058,.47,.066,.17,black)
+        b.box(-.08,1.003,front-.115,.42,.024,.027,steel)
+      }else if(object){
         b.box(.16,.96,.014,.47,.062,.34,brass,0,.11)
         b.box(.18,1,.026,.42,.012,.29,0xebe2c9,0,.19)
         for(let i=0;i<5;i++)b.box(.22,1.011,-.058+.04*i,.27,.006,.013,iron)
@@ -214,7 +220,8 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
       for(const x of [-.75,0,.75]){
         b.box(x,1.12,front,.68,1.99,.09,0x748984)
         for(let j=0;j<4;j++){
-          b.box(x,.69+j*.28,front+.06,.45,.15,.044,black)
+          b.box(x,.69+j*.28,front+.06,.54,.15,.044,black)
+          if(object?.kind==='task'&&x===0&&j===2)continue
           b.box(x,.69+j*.28,front+.105,.14,.094,.13,0x972a18)
         }
         if(object?.kind!=='task')b.cyl(x,1.83,front+.1,.16,.066,.16,0xff4a19,4,0,half)
@@ -245,9 +252,16 @@ export function cabinetFront(b:Painter,w:number,front:number,locker:boolean,open
 }
 export function taskLights(b:Painter,model:Prop['model'],front:number,progress:number){
   for(let i=0;i<3;i++){
-    const color=progress>=[.31,.48,.71][i]?0x5afac4:0xff4a19
-    if(model==='panel')b.cyl((i-1)*.75,1.83,front+.1,.16,.066,.16,color,4,0,half)
-    else b.box(-.18-.055*i,.952,front-.068,.036,.028,.047,color,4)
+    const color=progress>=taskPresses[i]?0x5afac4:0xff4a19
+    const travel=.026*keyDepth(i,progress),x=keyPosition(i)
+    if(model==='panel'){
+      b.cyl((i-1)*.75,1.83,front+.1,.16,.066,.16,color,4,0,half)
+      b.box(x,1.25,front+.11-travel,.098,.093,.07,steel)
+      b.box(x,1.25,front+.15-travel,.065,.051,.012,color,4)
+    }else{
+      b.box(x,1.007-travel,front-.034,.102,.05,.087,iron)
+      b.box(x,1.035-travel,front-.034,.064,.009,.048,color,4)
+    }
   }
 }
 

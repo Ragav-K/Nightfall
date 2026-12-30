@@ -1,4 +1,5 @@
 import {useEffect,useRef} from 'react'
+import {actionDuration,taskPresses} from './world/actions'
 import {MapManager,distance,type Point} from '../shared/maps'
 import type {Snapshot,Player} from '../shared/types'
 import type {Preferences} from './client'
@@ -78,7 +79,7 @@ class Ambience {
         this.emit(99,.24,.31,0,.28,true)
       }
       if(cue.kind==='task'&&cue.actor===me.id){
-        for(const tap of [.45,.70,1.03])this.emit(1700,.063,.16,0,tap)
+        for(const tap of taskPresses)this.emit(1700,.063,.16,0,tap*actionDuration.task/1000)
         this.emit(740,.17,.085,0,1.12,true)
       }
     }

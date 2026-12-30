@@ -253,7 +253,7 @@ export function drawDoor(b:Painter,o:MapObject,t:number,y=elevation(o.x,o.z)){
       b.box(x,.26,0,1.25,.44,.19,metal)
       b.box(x-side*.49,1.13,0,.053,.47,.262,0xbaa584)
     }
-    b.box(0,2.417,0,.42,.058,.22,o.requires?0xe7381c:0xd5c380,4)
+    b.box(0,2.417,0,.42,.058,.22,t>.01?0x52dba9:o.requires?0xe7381c:0xd5c380,4)
   })
 }
 

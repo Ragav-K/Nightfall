@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {actionDuration,actionPose,localHand,type ActionFrame,type ActionKind} from '../src/world/actions'
+import {actionDuration,actionPose,localHand,keyDepth,keyPosition,taskPresses,type ActionFrame,type ActionKind} from '../src/world/actions'
 import {idlePose} from '../src/world/motion'
 import {Painter} from '../src/world/paint'
 import {survivor} from '../src/world/survivor'
 import type {Player,Snapshot} from '../shared/types'
 import {MapManager,walkable} from '../shared/maps'
-import {Playback,actionTransform,impact} from '../src/world/playback'
+import {Playback,actionTransform,doorTravel,impact} from '../src/world/playback'
 import {Motion} from '../src/world/motion'
 
 const kinds=Object.keys(actionDuration) as ActionKind[]
@@ -94,4 +94,37 @@ test('reaching into a closed doorway stays on the original side even from a long
   assert.ok(walkable(map,projected,[]))
   assert.ok(projected.x< -2&&projected.x> -3)
   assert.equal(m.x,-2)
+})
+
+test('only bodies in the opening can hurry a horizontal or vertical door',()=>{
+  for(const vertical of [true,false]){
+    const box={x:3,z:7,w:vertical?.27:2.8,d:vertical?2.8:.27}
+    const far=vertical?{x:3,z:13}:{x:18,z:7}
+    assert.equal(doorTravel(box,[far],.1),.1)
+    assert.ok(doorTravel(box,[far,{x:3,z:7}],.1)>.3)
+  }
+})
+
+test('hands, switches and the three contact times use the same sequence',()=>{
+  for(const [i,progress] of taskPresses.entries()){
+    const pose=actionPose({kind:'task',progress},1,0)!
+    assert.equal(pose.left.x,keyPosition(i))
+    assert.equal(keyDepth(i,progress),1)
+    assert.equal(keyDepth((i+1)%3,progress),0)
+  }
+})
+
+test('an off-centre approach aligns with the worktop without moving the player',()=>{
+  const map=MapManager.get('hospital')!
+  const desk=map.props.find(p=>p.object==='oxygen')!
+  const motion=new Motion({x:desk.x+.66,z:desk.z+1.25,yaw:.2,flashlight:false,crouch:false} as Player)
+  const clock=new Playback()
+  const state={now:100,cues:[{at:100,kind:'task',actor:'a',fixture:'oxygen',yaw:.2}]} as Snapshot
+  clock.update(state,0)
+  clock.update(state,725)
+  const result=actionTransform(clock.actors.get('a')!,motion,map,[])
+  assert.ok(walkable(map,result,[]))
+  assert.ok(Math.abs(result.x-desk.x)<.01)
+  assert.ok(Math.abs(result.yaw)<.01)
+  assert.equal(motion.x,desk.x+.66)
 })
