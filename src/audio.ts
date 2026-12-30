@@ -71,6 +71,17 @@ class Ambience {
         this.emit(win?2400:128,1.8,.16,0,.43)
       }
     }
+    for(const cue of state.cues??[]){
+      if(state.now-cue.at>260||before?.cues?.some(c=>c.actor===cue.actor&&c.at===cue.at&&c.kind===cue.kind))continue
+      if(cue.kind==='kill'){
+        this.emit(920,.19,.14,0,.12)
+        this.emit(99,.24,.31,0,.28,true)
+      }
+      if(cue.kind==='task'&&cue.actor===me.id){
+        for(const tap of [.45,.70,1.03])this.emit(1700,.063,.16,0,tap)
+        this.emit(740,.17,.085,0,1.12,true)
+      }
+    }
     if(state.phase!=='night')return
     const map=MapManager.get(state.settings.map)!
     const locate=(source:Point)=>{
@@ -83,8 +94,8 @@ class Ambience {
     for(const door of state.openDoors){
       if(before?.openDoors.includes(door))continue
       const {pan,gain}=locate(map.objects.find(o=>o.id===door)!)
-      this.emit(630,1.15,.76*gain,pan)
-      this.emit(132,.43,.55*gain,pan,.45)
+      this.emit(630,.71,.65*gain,pan,.22)
+      this.emit(132,.32,.51*gain,pan,.66)
     }
     if(me.alive&&time>this.nextBeat&&(me.hidden||state.stamina<44)){
       this.emit(68,.27,.23,0,0,true)

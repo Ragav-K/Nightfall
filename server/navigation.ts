@@ -19,12 +19,28 @@ class Grid {
     const doors = map.objects.filter(o => o.kind === 'door' && o.bounds)
     const allOpen = doors.map(o => o.id)
     for (const id of allOpen) this.gates.set(id, [])
+    // Only geometry near this six-metre tile can affect a grid point or its
+    // edge to the cell above/left. Keep a full step + turning room as a halo.
+    // Build these short lists once, then discard them with the grid builder.
+    const tiles = new Map<number,GameMap>()
+    const span = 12 * STEP
+    const margin = TURN_RADIUS + STEP + (map.wallTrim ?? 0)
     for (let i = 0; i < this.width * this.height; i++) {
       const p = {
         x: (i % this.width - (this.width - 1) / 2) * STEP,
         z: (Math.floor(i / this.width) - (this.height - 1) / 2) * STEP,
       }
-      if (clearance(map, p, allOpen) < TURN_RADIUS) continue
+      const left = Math.floor(p.x / span) * span, top = Math.floor(p.z / span) * span
+      const tile = left + top*this.width
+      let local = tiles.get(tile)
+      if (!local) {
+        const nearby = (r:GameMap['walls'][number]) =>
+          r.x+r.w/2>=left-margin && r.x-r.w/2<=left+span+margin &&
+          r.z+r.d/2>=top-margin && r.z-r.d/2<=top+span+margin
+        local={...map,walls:map.walls.filter(nearby),obstacles:map.obstacles.filter(nearby),objects:[]}
+        tiles.set(tile,local)
+      }
+      if (clearance(local, p, allOpen) < TURN_RADIUS) continue
       for (const door of doors) {
         const b = door.bounds!
         if (Math.abs(p.x-b.x) < b.w/2 + TURN_RADIUS && Math.abs(p.z-b.z) < b.d/2 + TURN_RADIUS)
@@ -34,7 +50,7 @@ class Grid {
       this.neighbors[i] = []
       for (const j of [i - 1, i - this.width]) {
         const q = this.points[j]
-        if (q && distance(p, q) < STEP * 1.1 && bodyReach(map,p,q,allOpen,TURN_RADIUS)===1) {
+        if (q && distance(p, q) < STEP * 1.1 && bodyReach(local,p,q,allOpen,TURN_RADIUS)===1) {
           this.neighbors[i].push(j)
           this.neighbors[j].push(i)
         }

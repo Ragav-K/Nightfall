@@ -90,16 +90,9 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
   const object=map.objects.find(o=>o.id===p.object)
   switch(model){
     case 'locker':case 'cupboard':{
-      const locker=model==='locker'
-      b.box(0,1,0,w,2,d,0x435657)
-      for(const side of [-1,1]){
-        const cx=w*side*.247
-        b.box(cx,1,front,w*.48,1.94,.042,locker?0x7c9187:0x9e9985,1)
-        b.box(side*.07,1,front+.047,.04,.21,.055,brass)
-        for(let j=0;j<6;j++)b.box(cx,1.51+j*.046,front+.029,w*.29,.017,.016,0x1e302d)
-        b.box(cx,1.31,front+.032,.18,.075,.012,pale)
-        for(const y of [.19,1.81])b.box(side*w*.46,y,front+.032,.03,.1,.025,iron)
-      }
+      // The dark recess stays static. The two leaves are drawn separately.
+      b.box(0,1,0,w,2,d,0x131b1d)
+      if(!object)cabinetFront(b,w,front,model==='locker',0)
       b.box(0,2,0,w+.04,.069,d+.076,steel)
       break
     }
@@ -224,7 +217,7 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
           b.box(x,.69+j*.28,front+.06,.45,.15,.044,black)
           b.box(x,.69+j*.28,front+.105,.14,.094,.13,0x972a18)
         }
-        b.cyl(x,1.83,front+.1,.16,.066,.16,0xff4a19,4,0,half)
+        if(object?.kind!=='task')b.cyl(x,1.83,front+.1,.16,.066,.16,0xff4a19,4,0,half)
       }
       break
     case 'vent':case 'radiator':
@@ -232,6 +225,29 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
       for(let i=0;i<12;i++)b.box(0,.19+i*.098,front,w-.11,.059,.066,steel,0,0,.28)
       for(const side of [-1,1])b.box(side*w*.48,.73,front,.067,1.36,.07,steel)
       break
+  }
+}
+
+
+
+// Side hinges let the doors open around the player without changing collision.
+export function cabinetFront(b:Painter,w:number,front:number,locker:boolean,open:number){
+  for(const side of [-1,1]){
+    b.at(side*.488*w,0,front,.96*side*open,()=>{
+      const cx=-side*.241*w
+      b.box(cx,1,0,w*.48,1.94,.042,locker?0x7c9187:0x9e9985,1)
+      b.box(-side*(w*.488-.07),1,.047,.04,.21,.055,brass)
+      for(let j=0;j<6;j++)b.box(cx,1.51+j*.046,.029,w*.29,.017,.016,0x1e302d)
+      b.box(cx,1.31,.032,.18,.075,.012,pale)
+      for(const y of [.19,1.81])b.box(0,y,.032,.03,.1,.025,iron)
+    })
+  }
+}
+export function taskLights(b:Painter,model:Prop['model'],front:number,progress:number){
+  for(let i=0;i<3;i++){
+    const color=progress>=[.31,.48,.71][i]?0x5afac4:0xff4a19
+    if(model==='panel')b.cyl((i-1)*.75,1.83,front+.1,.16,.066,.16,color,4,0,half)
+    else b.box(-.18-.055*i,.952,front-.068,.036,.028,.047,color,4)
   }
 }
 

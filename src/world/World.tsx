@@ -5,6 +5,8 @@ import {MapManager,canSee,distance,type GameMap} from '../../shared/maps'
 import type {Send,Snapshot} from '../../shared/types'
 import {makeMaterial,Painter} from './paint'
 import {drawHospital,elevation,drawDoor} from './hospital'
+import {Playback,actionTransform} from './playback'
+import {cabinetFront,taskLights} from './furnish'
 import {survivor} from './survivor'
 import {InputBuffer,Motion,follow,type Control} from './motion'
 import {ChaseCamera} from './camera'
@@ -42,6 +44,13 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
   const effects=env.draw(scene,new Painter(scene,material),map)
   const actors=new Painter(scene,material,true,mobile||read().quality==='low')
   const contact=new GroundShadows(scene)
+  const playback=new Playback()
+  const fixtures=map.props.flatMap(p=>{
+    const kind=map.objects.find(o=>o.id===p.object)?.kind
+    if(kind!=='task'&&!(kind==='hide'&&(p.model==='locker'||p.model==='cupboard')))return []
+    const sideways=Math.abs(Math.sin(p.yaw))>.5
+    return [{p,kind,w:sideways?p.d:p.w,front:(sideways?p.w:p.d)*.5}]
+  })
   const motions=new Map<string,Motion>()
   const doors=map.objects.filter(o=>o.kind==='door').map(o=>({o,t:0}))
   const tags=new Map<string,HTMLSpanElement>()
@@ -170,10 +179,15 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     }
     if(!active())blur()
     for(const tag of tags.values())tag.hidden=true
-    root.classList.toggle('nf-hiding',!!me.hidden)
+    playback.update(s,ms)
+    const own=playback.actors.get(me.id)
+    root.classList.toggle('nf-hiding',!!me.hidden&&(!own||own.progress>.57))
     const floor=env.floor
     for(const p of s.players){
       const local=p.id===me.id
+      // A victim is redacted immediately. Hold only their last visible pose,
+      // never an updated ghost position or the concealed (0,0) placeholder.
+      if(playback.actors.get(p.id)?.kind==='fall'&&motions.has(p.id))continue
       if(!local&&(p.hidden||!p.alive)){
         // Redacted coordinates are not a waypoint on the way to a hiding spot.
         motions.delete(p.id)
@@ -203,9 +217,23 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     uniforms.power.value=Number(s.completed.includes('breaker'))
     actors.reset()
     contact.reset()
+    for(const {p,kind,w,front} of fixtures){
+      if(Math.abs(p.x-cx)>32||Math.abs(p.z-cz)>32)continue
+      const clip=playback.fixtures.get(p.object!)
+      actors.at(p.x,floor(p.x,p.z),p.z,p.yaw,()=>{
+        if(kind==='task'){
+          taskLights(actors,p.model,front,clip?.progress??Number(s.completed.includes(p.object!)))
+        }else{
+          const t=clip?.progress??0
+          const open=T.MathUtils.smoothstep(t,.06,.34)*(1-T.MathUtils.smoothstep(t,.7,1))
+          cabinetFront(actors,w,front,p.model==='locker',open)
+        }
+      })
+    }
     for(const door of doors){
       const open=s.openDoors.includes(door.o.id)
-      door.t=open?follow(door.t,1,11,dt):0
+      const clip=playback.fixtures.get(door.o.id)
+      door.t=!open?0:clip?Math.max(door.t,T.MathUtils.smoothstep(clip.progress,.31,.87)):follow(door.t,1,11,dt)
       if(open&&door.t<.999){
         // A player can enter as soon as the door opens on the server.
         // Move both panels out of the way before the avatar crosses them.
@@ -219,38 +247,45 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
     }
     for(const p of s.players){
       const local=p.id===me.id
-      if(!p.alive||(!local&&p.hidden))continue
-      const a=motions.get(p.id)!
-      if(local&&(view.firstPerson||a.hide>.91))continue
-      const base=floor(a.x,a.z)
-      bounds.center.set(a.x,base+1,a.z)
+      const clip=playback.actors.get(p.id)
+      const falling=clip?.kind==='fall'
+      const a=motions.get(p.id)
+      if(!a||(!falling&&(!p.alive||(!local&&p.hidden))))continue
+      if(local&&(view.firstPerson||(!clip&&a.hide>.91)))continue
+      const place=clip?actionTransform(clip,a,map,s.openDoors):undefined
+      const {x,z,yaw:facing}=place??a
+      const base=floor(x,z)
+      bounds.center.set(x,base+1,z)
       bounds.radius=1.75
       if(!local&&!frustum.intersectsSphere(bounds))continue
       // Fade people between the camera and the local avatar in a crowded
       // corridor. The projected segment ends at the avatar, never beyond it.
-      const ax=a.x-cx,az=a.z-cz
+      const ax=x-cx,az=z-cz
       const bx=m.x-cx,bz=m.z-cz
       const fraction=(ax*bx+az*bz)/Math.max(.001,bx*bx+bz*bz)
       const offset=Math.hypot(ax-fraction*bx,az-fraction*bz)
-      const opacity=local
-        ?T.MathUtils.smoothstep(chase.boom,.26,.50)*(1-a.hide)
+      const opacity=(clip?.alpha??1)*(local
+        ?T.MathUtils.smoothstep(chase.boom,.26,.50)*(clip?1:1-a.hide)
         :fraction<.97&&fraction>0
           ?T.MathUtils.smoothstep(offset,.27,.68)*T.MathUtils.smoothstep(Math.hypot(ax,az),.45,.86)
-          :T.MathUtils.smoothstep(Math.hypot(ax,az),.45,.86)
+          :T.MathUtils.smoothstep(Math.hypot(ax,az),.45,.86))
       if(opacity<.03)continue
       actors.distant=ax*ax+az*az>(actors.compact?25:81)
       actors.coverage=opacity
-      contact.body(a.x,base,a.z,opacity)
-      const sn=Math.sin(a.yaw),cs=Math.cos(a.yaw)
-      a.pose.footHeight=(x,z)=>floor(a.x+x*cs-z*sn,a.z+x*sn+z*cs)-base
-      a.pose.footprint=(x,z,lift,theta)=>{
-        const wx=a.x+x*cs-z*sn,wz=a.z+x*sn+z*cs
-        contact.boot(wx,floor(wx,wz),wz,theta-a.yaw,lift,opacity)
+      contact.body(x,base,z,opacity)
+      const sn=Math.sin(facing),cs=Math.cos(facing)
+      const pose=place?{...a.pose,clearance:place.clearance}:a.pose
+      pose.footHeight=(u,v)=>floor(x+u*cs-v*sn,z+u*sn+v*cs)-base
+      pose.footprint=(u,v,lift,theta)=>{
+        const wx=x+u*cs-v*sn,wz=z+u*sn+v*cs
+        contact.boot(wx,floor(wx,wz),wz,theta-facing,lift,opacity)
       }
-      actors.at(a.x,base,a.z,-a.yaw,()=>{
-        survivor(actors,p,a.stride,a.effort,a.duck,time,a.pose)
+      actors.at(x,base,z,-facing,()=>{
+        const step=place?Math.sin(Math.PI*clip!.travel)*Math.min(1,place.advance*2):0
+        const duck=clip?.kind==='hide'||clip?.kind==='exit'?0:a.duck
+        survivor(actors,p,a.stride+(place?.advance??0)*3.7,Math.max(a.effort,step),duck,time,pose,clip)
       })
-      if(!local&&night&&opacity>.67&&distance(a,m)<10)label(p.id,p.name,a.x,base+1.96-a.duck*.33,a.z,'nf-nameplate')
+      if(!local&&!falling&&night&&opacity>.67&&distance(a,m)<10)label(p.id,p.name,x,base+1.96-a.duck*.33,z,'nf-nameplate')
     }
     actors.coverage=1
     if(night&&me.alive&&!me.hidden)for(const o of map.objects){

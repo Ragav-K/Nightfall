@@ -24,6 +24,7 @@ const inMatch=(s:Snapshot|null)=>s && s.phase!=='lobby'
 
 function App(){
   const [state,update]=useState<Snapshot|null>(null)
+  const [finale,hold]=useState<Snapshot|null>(null)
   const [profile,setProfile]=useState(initialProfile)
   const [record,setRecord]=useState<RecordStats>({games:0,wins:0,kills:0})
   const [prefs,settings]=useState(initialPreferences)
@@ -56,12 +57,24 @@ function App(){
   useAudio(state,prefs)
   useEffect(()=>{
     let previous:Snapshot|null=null
+    let finishTimer=0
     socket.on('connect',()=>online(true))
     socket.on('disconnect',()=>{online(false);pendingSet(false)})
     socket.on('connect_error',()=>online(false))
     socket.on('notice',(msg:string)=>{pendingSet(false);tell(msg)})
     socket.on('record',setRecord)
     socket.on('state',(s:Snapshot|null)=>{
+      if(s?.phase!=='results'){
+        if(finishTimer){clearTimeout(finishTimer);finishTimer=0;hold(null)}
+      }else if(previous?.phase==='night'&&previous.code===s.code){
+        // Leave the last visible night scene in place for the finishing blow.
+        // Results contain unredacted roles and positions, so never render them.
+        const hit=s.cues?.find(c=>c.kind==='fall'||c.kind==='kill')
+        if(hit&&s.now-hit.at<1450){
+          hold({...previous,cues:s.cues,now:s.now})
+          finishTimer=window.setTimeout(()=>hold(null),1580-(s.now-hit.at))
+        }
+      }
       if(s?.code!==previous?.code||inMatch(s)!==inMatch(previous)){
         if(s||previous)show(null)
         if(s&&roomCode)history.replaceState({},'',location.pathname)
@@ -73,7 +86,7 @@ function App(){
       update(s)
     })
     socket.connect()
-    return ()=>{ socket.off();socket.disconnect();clearTimeout(timer.current);clearTimeout(timeout.current) }
+    return ()=>{ socket.off();socket.disconnect();clearTimeout(timer.current);clearTimeout(timeout.current);clearTimeout(finishTimer) }
   },[tell])
   useEffect(()=>{
     localStorage.setItem('nightfall.prefs',JSON.stringify(prefs))
@@ -109,10 +122,10 @@ function App(){
         create={practice=>send({type:'create',profile,practice})}/>:
       state.phase==='lobby'?<Lobby {...{state,send,show,tell,leave}}/>:
       <Suspense fallback={<div className="nf-loading">Entering the map…</div>}>
-        {!fault&&state.phase!=='results'&&<World state={state} send={send} paused={paused||blocked}
+        {!fault&&(state.phase!=='results'||finale)&&<World state={finale??state} send={send} paused={paused||blocked||!!finale}
           quality={prefs.quality} reduced={prefs.reduced} sensitivity={prefs.sensitivity} onError={fail}/>}
         {fault&&<div className="nf-loading"><TriangleAlert/>{fault}<button className="nf-btn" onClick={leave}>Leave match</button></div>}
-        {!fault&&<Match state={state} send={send} paused={paused} onSettings={()=>show('settings')}
+        {!fault&&!finale&&<Match state={state} send={send} paused={paused} onSettings={()=>show('settings')}
           onBlocked={block} onLeave={leave}/>}
       </Suspense>}
     <AnimatePresence mode="wait">

@@ -35,6 +35,12 @@ Choose one of 12 survivors under **Character**. Clothing and equipment are cosme
 
 **Mafia** win when their side equals or outnumbers the other living players. Isolate targets, use hiding spots and deflect suspicion during discussion. A tied vote or a winning skip spares everyone.
 
+## Playing with bots
+
+Bots look for keys, use shortcuts and choose when to sprint, hide or check a locker. They pause to operate doors and equipment. During meetings they can share a sighting, question an accusation or skip a vote when the evidence is weak. Mafia bots prefer isolated targets.
+
+Watch who is nearby before using **Strike**. A witness within 10 metres with a clear view of both players can see the attack and report it at the meeting. Entering or leaving cover plays a private animation. No extra button presses are needed.
+
 ## Graphics on phones
 
 Nightfall adjusts 3D resolution as frame times change. Text and touch controls stay at screen resolution. If play still feels choppy, select **Low** in Settings. Shadows from walls and furniture are calculated when you first load a map and reused on later visits.
@@ -88,6 +94,7 @@ Run `npm test` for rules, networking, character animation and collision tests. R
 | --- | --- |
 | `npm run test:browser` | Four browser clients, role privacy, reconnection, voting and rematch |
 | `npm run test:mobile` | Touch input, phone layouts and orientation changes |
+| `npm run test:interactions` | Task, door, locker, strike and collapse animations in Chrome |
 | `npm run test:controls` | A 12-seat room, movement, hiding and evidence |
 | `npm run test:locations` | Select, load and walk through all five maps after building |
 | `npm run test:locations -- --mobile` | Check the five maps with a touch viewport and verify the 3D pixel budget |

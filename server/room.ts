@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { canSee, distance, MapManager, roomAt, type GameMap, type Point } from '../shared/maps'
+import { canSee, distance, MapManager, roomAt, type GameMap, type MapObject, type Point } from '../shared/maps'
 import { advanceMotion, separatePlayer } from '../shared/movement'
 import { characterNames } from '../shared/characters'
-import type { Action, Message, Phase, Settings, Snapshot } from '../shared/types'
+import type { Action, ActionCue, Message, Phase, Settings, Snapshot } from '../shared/types'
 import { choice, clean, deal, defaults, evil, Member, profile, settings } from './rules'
-import { navigate } from './navigation'
+import { playNight } from './bots'
+import { rememberAttack, socialTurn } from './social'
 
 const botNames = ['Elena','Henry','Milo','Isla','Theo','Lena','Ravi','Jude','Eli','Sora','Ivy','Cass']
 const colors = ['#be4957','#4cafab','#d5a642','#8c99bd','#ec7e45','#7c9860']
@@ -28,6 +29,43 @@ export class Room {
   records: string[] = []
   nextRecord = 0
   onFinish?: (room: Room) => void
+
+  private cues = new Map<string,{cue:ActionCue, audience:Set<string>}>()
+
+  // Decide visibility at the instant of the interaction. Walking into a room
+  // later must not reveal who was there or where someone is hiding.
+  private animate(p: Member, cue: Omit<ActionCue,'actor'>, audience = new Set([p.id])) {
+    this.cues.set(p.id,{cue:{...cue,actor:p.id},audience})
+  }
+
+  private gesture(p: Member, o: MapObject, kind:'hide'|'exit'|'door'|'task', now:number) {
+    const dx=o.x-p.view.x, dz=o.z-p.view.z
+    const model=this.map.props.find(prop=>prop.object===o.id)?.model
+    const reach=Math.hypot(Math.max(0,Math.abs(dx)-(o.bounds?.w??0)/2),
+      Math.max(0,Math.abs(dz)-(o.bounds?.d??0)/2))
+    const audience=new Set([p.id])
+    if(kind==='door'||kind==='task'){
+      for(const q of this.living)if(near(q.view,p.view,12)&&canSee(this.map,q.view,p.view,this.openDoors))
+        audience.add(q.id)
+    }
+    this.animate(p,{kind,at:now,yaw:Math.atan2(dx,-dz),distance:reach,
+      low:model==='bed'||model==='desk'||model==='station'||model==='counter',
+      fixture:o.id},audience)
+  }
+
+  private strike(p: Member, target: Member, victim: Member, now:number) {
+    const audience=new Set([p.id,target.id])
+    for(const q of this.living){
+      if(q===p||q===target||q.view.hidden||!near(q.view,p.view,10))continue
+      if(!canSee(this.map,q.view,p.view,this.openDoors)||!canSee(this.map,q.view,target.view,this.openDoors))continue
+      audience.add(q.id)
+      if(q.view.bot)rememberAttack(this,q,p,now)
+    }
+    this.animate(p,{kind:'kill',at:now,yaw:Math.atan2(target.view.x-p.view.x,p.view.z-target.view.z),
+      distance:Math.max(0,distance(p.view,target.view)-.2)},audience)
+    // A remote bodyguard can intercept without revealing their hiding place.
+    this.animate(victim,{kind:'fall',at:now,yaw:victim.view.yaw},victim===target?audience:new Set([victim.id]))
+  }
 
   constructor(readonly code: string, owner: Member) {
     this.host = owner.id
@@ -105,7 +143,13 @@ export class Room {
       if (results || (!visible.alive && this.config.revealRoles)) visible.role = p.role
       return visible
     })
+    const cues:ActionCue[]=[]
+    if(this.phase==='night'||results)for(const {cue,audience} of this.cues.values()){
+      if(now-cue.at>1750)continue
+      if(audience.has(self.id)&&(!results||cue.kind==='kill'||cue.kind==='fall'))cues.push(cue)
+    }
     return {
+      cues:cues.length?cues:undefined,
       code:this.code, host:this.host, me:self.id, players, settings:this.config,
       phase:this.phase, round:this.round, endsAt:this.endsAt, now, role:self.role, lastMove:self.lastMove,
       allies: evil(self.role) ? this.players.filter(p => p !== self && p.role === 'Mafia').map(p => p.id) : [],
@@ -181,6 +225,8 @@ export class Room {
     }
     if (this.phase !== 'night') return
     if (a.type === 'hide' && p.view.hidden) {
+      const fixture=this.map.objects.find(o=>o.id===p.view.hidden)
+      if(fixture)this.gesture(p,fixture,'exit',now)
       p.view.hidden = undefined
       return
     }
@@ -193,11 +239,12 @@ export class Room {
     if (a.type === 'interact' || a.type === 'inspect' || a.type === 'hide') {
       if (now - p.lastObject < 250) return
       p.lastObject = now
-      return this.interact(p,a)
+      return this.interact(p,a,now)
     }
   }
 
   private reset() {
+    this.cues.clear()
     for (const p of this.players) {
       if (p.abandoned) this.members.delete(p.id)
       else p.reset()
@@ -260,6 +307,7 @@ export class Room {
           if (this.checkVictory(now)) return
           this.round++
         }
+        this.cues.clear()
         this.phase = 'night'
         this.endsAt = now + this.config.night*1000
         this.nextRecord = now + 3500
@@ -324,7 +372,7 @@ export class Room {
       this.phase === 'night' && (a.channel === 'nearby' || a.channel === 'mafia' && p.role === 'Mafia'))) {
       return 'Channel unavailable.'
     }
-    const message: Message = { id:randomUUID(), from:p.id, name:p.view.name, text, channel:a.channel }
+    const message: Message = { id:randomUUID(), from:p.id, name:p.view.name, text, channel:a.channel, round:this.round }
     p.lastChat = now
     for (const q of this.living) {
       if (a.channel === 'mafia' && q.role !== 'Mafia') continue
@@ -334,7 +382,7 @@ export class Room {
     }
   }
 
-  private interact(p: Member, a: Extract<Action,{type:'interact'|'inspect'|'hide'}>) {
+  private interact(p: Member, a: Extract<Action,{type:'interact'|'inspect'|'hide'}>, now:number) {
     const v = p.view
     const o = this.map.objects.find(o => o.id === a.id)
     if (!o || !near(v,o,2.2) || !canSee(this.map,v,o,this.openDoors)) return 'Move closer.'
@@ -343,11 +391,13 @@ export class Room {
       if (a.type === 'hide') {
         if (occupant) return 'No space here.'
         p.stopMoving()
+        this.gesture(p,o,'hide',now)
         Object.assign(v, {hidden:o.id, flashlight:false})
         return
       }
       if (p.role !== 'Mafia') return 'Only Mafia can search hiding places.'
       if (!occupant) return 'Empty.'
+      this.gesture(occupant,o,'exit',now)
       occupant.view.hidden = undefined
       occupant.note('Your hiding place was searched.')
       return 'Found ' + occupant.view.name + '.'
@@ -359,6 +409,7 @@ export class Room {
     switch (o.kind) {
       case 'door':
         if (this.openDoors.includes(o.id)) return 'Already open.'
+        this.gesture(p,o,'door',now)
         this.openDoors.push(o.id)
         return 'Unlocked ' + o.name + '.'
       case 'key':
@@ -370,11 +421,13 @@ export class Room {
       case 'passage':
         if (o.target) {
           p.stopMoving()
+          this.cues.delete(p.id)
           Object.assign(v, o.target)
         }
         return o.description
       case 'task':
         if (this.completed.includes(o.id)) return 'Already completed.'
+        this.gesture(p,o,'task',now)
         this.completed.push(o.id)
         p.stats.tasks++
         this.announcements.push(o.name + ' completed.')
@@ -429,6 +482,7 @@ export class Room {
         t.note('Your bodyguard intercepted a strike.')
       }
       p.stats.kills++
+      this.strike(p,t,guard ?? t,now)
       this.kill(guard ?? t)
       this.checkVictory(now)
       return guard ? 'A bodyguard intercepted your strike.' : 'Target eliminated.'
@@ -504,67 +558,8 @@ export class Room {
   }
 
   private think(p: Member, now: number) {
-    const v = p.view
-    const others = this.living.filter(q => p !== q)
-    const targets = others.filter(q => !evil(p.role) || q.role !== 'Mafia')
-    if (this.phase === 'voting') {
-      if (p.vote) return
-      if (!p.nextAction) p.nextAction = now + randomInt(1500,7500)
-      if (now >= p.nextAction) {
-        const pick = targets.find(t => t.id === p.suspect) ?? choice(targets)
-        this.act(p,{type:'vote',target:pick?.id ?? 'skip'},now)
-      }
-      return
-    }
-    if (this.phase === 'discussion') {
-      if (!p.nextAction) p.nextAction = now + randomInt(1500,9000)
-      if (now >= p.nextAction) {
-        const suspect = targets.find(t => t.id === p.suspect)
-        const text = suspect ? 'I suspect ' + suspect.view.name + '.' : choice(p.evidence) ?? choice([
-          'Did anyone see who went missing?', 'Who can vouch for someone else?',
-          'Any sightings on the cameras?', 'Should we skip this vote?', 'Has anyone checked the files?',
-          'Stay in pairs next time.', 'Who is voting first?',
-        ])!
-        this.act(p,{type:'chat',text,channel:'meeting'},now)
-        p.nextAction = Infinity
-      }
-      return
-    }
-    if (this.phase !== 'night') return
-    const elapsed = this.config.night*1000 - (this.endsAt-now)
-    const mafia = p.role === 'Mafia' && !p.used
-    const hunting = mafia && elapsed > Math.min(15000,this.config.night*450)
-    const nearby = targets.filter(q => !q.view.hidden && canSee(this.map,v,q.view,this.openDoors))
-      .sort((a,b) => distance(a.view,v)-distance(b.view,v))[0]
-    if (!p.used && elapsed > 4000 && (!mafia || hunting)) {
-      const remote = p.role === 'Doctor' || p.role === 'Bodyguard' || p.role === 'Hacker'
-      const target = remote ? choice(others) : nearby
-      if (target && (remote || near(v,target.view,2.95))) {
-        this.ability(p,target.id,now)
-        if (p.used && p.role === 'Detective' && target.role === 'Mafia') p.suspect = target.id
-        if (this.winner) return
-      }
-    }
-    if (p.nextPlan <= now || !p.path.length && now >= p.nextAction) {
-      const destination = hunting && nearby ? nearby.view :
-        choice(this.map.objects.filter(o => o.kind === 'task' || o.kind === 'clue')) ?? this.map.meeting
-      p.path = navigate(this.map,v,destination,this.openDoors)
-      p.nextPlan = now + (hunting && nearby ? 950 : randomInt(5500,12000))
-      p.nextAction = now + 1800
-    }
-    const object = this.map.objects.find(o => (o.kind === 'task' && !this.completed.includes(o.id)
-      || o.kind === 'clue' && !p.evidence.includes(o.description)) && near(v,o,1.8) &&
-        canSee(this.map,v,o,this.openDoors))
-    if (object) this.interact(p,{type:'interact',id:object.id})
-    while (p.path.length && near(p.path[0],v,.26)) p.path.shift()
-    const goal = p.path[0]
-    if (!goal) {
-      p.command = undefined
-      return
-    }
-    const d = distance(v,goal)
-    const x = (goal.x-v.x)/d, z = (goal.z-v.z)/d
-    this.act(p,{ type:'move',x,z,yaw:Math.atan2(x,-z),sprint:false,crouch:false },now)
+    if(this.phase==='night')playNight(this,p,now)
+    else if(this.phase==='discussion'||this.phase==='voting')socialTurn(this,p,now)
   }
 }
 

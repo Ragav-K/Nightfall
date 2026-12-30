@@ -82,6 +82,8 @@ At dawn, the group meets at reception for discussion and private voting. Each li
 | `shared/maps.ts`, `shared/hospital.ts` | Map catalog, geometry, spawn points, meeting point, collision sweeps, sight lines, sound emitters, hiding and task definitions |
 | `shared/movement.ts` | Shared speed limits, acceleration, braking, wall sliding and steering around other players |
 | `server/index.ts`, `server/transport.ts` | Express, same-origin sockets, sessions, input limits, room isolation and per-client updates |
+| `server/bots.ts`, `server/social.ts` | Night decisions, observation memory, statements and ballots |
+| `src/world/actions.ts`, `src/world/playback.ts` | Interaction poses, timing, reach and concealment |
 | `server/room.ts`, `server/rules.ts`, `server/navigation.ts` | Phase clock, role dealing, validation, abilities, collisions, investigations, voting, victory and bot navigation |
 | `server/history.ts` | SQLite guest profiles, host rules, match history and per-player statistics in `.nightfall/history.sqlite` |
 | `src/main.tsx`, `src/client.ts` | Session and guest IDs, React screens, user preferences, lazy 3D loading, error and connection status |
@@ -99,6 +101,8 @@ Guest identifiers and preferences use browser storage. Session tokens are tab-sc
 ### Character movement and collision
 
 The server simulates directional input at 15 Hz in steps no longer than 1/60 second. The local client predicts movement immediately. When a snapshot arrives, `src/world/motion.ts` replays recent unacknowledged input and eases the player back toward the server position. It smooths other players' movement using their positions and velocities. Both paths check collisions during corrections.
+
+The server sends short-lived visual cues after accepting actions. Hiding and exiting are private. Witnesses are selected at the instant of a strike. A collapse uses the last visible pose, so a hidden or spectating player's position never supplies animation coordinates. The visual step toward a fixture uses a collision sweep and leaves the server position unchanged. Run `npm run build` and `npm run test:interactions` to capture the six actions.
 
 The shared solver sweeps a disc of radius 0.45 m along the movement path. It stops the part of the motion directed into a surface and keeps the part parallel to it. Rounded corners allow diagonal movement past obstacles. The hospital includes wall trim, door frames, closed doors, stair rails and furniture in its collision geometry. Bot routes also account for body clearance and door state. Players steer gently around each other so one player cannot easily block a doorway.
 

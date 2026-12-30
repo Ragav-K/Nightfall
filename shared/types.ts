@@ -12,12 +12,24 @@ export interface Player extends Profile {
   vx?:number; vz?:number
   hidden?:string; role?:Role; voted:boolean
 }
-export interface Message {id:string; from:string; name:string; text:string; channel:Channel}
+export interface Message {id:string; from:string; name:string; text:string; channel:Channel; round?:number}
+// Visual cues describe an accepted action. They never include a player's
+// coordinates, a victim ID on the attack, or a hidden player's destination.
+export interface ActionCue {
+  actor:string
+  at:number
+  kind:'task'|'door'|'hide'|'exit'|'kill'|'fall'
+  yaw:number
+  distance?:number
+  low?:boolean
+  fixture?:string
+}
 export interface Stats {kills:number; investigations:number; protections:number; tasks:number}
 export interface Snapshot {
   code:string; host:string; me:string; players:Player[]; settings:Settings
   phase:Phase; round:number; endsAt:number; now:number
   lastMove?:number
+  cues?:ActionCue[]
   role?:Role; allies:string[]; stamina:number; battery:number; cooldown:number
   keys:string[]; completed:string[]; openDoors:string[]; evidence:string[]; notes:string[]
   messages:Message[]; announcements:string[]; vote?:string

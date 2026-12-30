@@ -1,0 +1,97 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {actionDuration,actionPose,localHand,type ActionFrame,type ActionKind} from '../src/world/actions'
+import {idlePose} from '../src/world/motion'
+import {Painter} from '../src/world/paint'
+import {survivor} from '../src/world/survivor'
+import type {Player,Snapshot} from '../shared/types'
+import {MapManager,walkable} from '../shared/maps'
+import {Playback,actionTransform,impact} from '../src/world/playback'
+import {Motion} from '../src/world/motion'
+
+const kinds=Object.keys(actionDuration) as ActionKind[]
+
+test('action transitions start and end on locomotion or a matched hiding pose',()=>{
+  for(const kind of kinds){
+    if(kind!=='exit')assert.equal(actionPose({kind,progress:0},1,0),undefined)
+    if(kind!=='hide'&&kind!=='fall')assert.equal(actionPose({kind,progress:1},1,0),undefined)
+  }
+  for(const low of [false,true]){
+    assert.deepEqual(actionPose({kind:'hide',progress:1,low},1,0),
+      actionPose({kind:'exit',progress:0,low},1,0))
+  }
+})
+
+test('hand targets stay in place as the upper body leans and turns',()=>{
+  for(const kind of kinds)for(const progress of [.25,.45,.68]){
+    const pose=actionPose({kind,progress},1,0)!
+    const rotation=new T.Euler(-pose.lean,pose.twist,pose.roll,'YXZ')
+    for(const hand of [pose.left,pose.right]){
+      const local=localHand(hand,pose.hip,pose.twist,pose.lean,pose.roll)
+      const result=new T.Vector3(local.x,local.y,local.z).applyEuler(rotation).add(pose.hip)
+      assert.ok(result.distanceTo(hand)<1e-6)
+    }
+  }
+})
+
+test('animated rig reaches, slides doors, ducks and collapses with bounded joints',()=>{
+  const scene=new T.Scene(),brush=new Painter(scene,new T.MeshBasicMaterial(),true,true)
+  const player={avatar:0,color:'#be4957'} as Player
+  const draw=brush.sculpt.bind(brush)
+  const meshes=new Map<string,T.InstancedMesh>()
+  brush.sculpt=(...args)=>{
+    const n=scene.children.length
+    draw(...args)
+    if(scene.children.length>n)meshes.set(args[0],scene.children[n] as T.InstancedMesh)
+  }
+  function sample(frame:ActionFrame,clearance=1){
+    brush.reset()
+    survivor(brush,player,0,0,0,1,{...idlePose(),clearance},frame)
+    const point=(name:string)=>{
+      const matrix=new T.Matrix4()
+      meshes.get(name)!.getMatrixAt(0,matrix)
+      return new T.Vector3().setFromMatrixPosition(matrix)
+    }
+    return {left:point('glove-1'),hip:point('seat'),head:point('portrait0')}
+  }
+  for(const kind of kinds)for(const clearance of [.45,1.8]){
+    for(let i=0;i<=30;i++){
+      const {head,hip,left}=sample({kind,progress:i/30,distance:3},clearance)
+      assert.ok(head.y>.18&&hip.y>.17&&left.y>.07,kind)
+      assert.ok(-left.z<1&&-left.z<clearance+.02,kind)
+    }
+  }
+  const pressed=sample({kind:'task',progress:.31})
+  assert.ok(pressed.left.z<-.56)
+  assert.ok(sample({kind:'door',progress:.63}).left.x<sample({kind:'door',progress:.32}).left.x-.22)
+  assert.ok(sample({kind:'hide',progress:.8,low:true}).head.y<1.1)
+  assert.ok(sample({kind:'kill',progress:.38}).left.z<-.72)
+  assert.ok(sample({kind:'fall',progress:1}).head.y<.65)
+})
+
+test('repeated confirmations do not restart a fall or reveal its actor after fading',()=>{
+  const clock=new Playback()
+  const snapshot={now:1050,cues:[{at:1000,kind:'fall',actor:'victim',yaw:0}]} as Snapshot
+  clock.update(snapshot,50)
+  clock.update(snapshot,impact)
+  assert.equal(clock.actors.get('victim')?.progress,0)
+  clock.update(snapshot,impact+650)
+  assert.equal(clock.actors.get('victim')?.progress,.5)
+  clock.update(snapshot,impact+1400)
+  clock.update(snapshot,impact+1500)
+  assert.equal(clock.actors.size,0)
+})
+
+test('reaching into a closed doorway stays on the original side even from a long range',()=>{
+  const clock=new Playback()
+  const snapshot={now:100,cues:[{at:100,kind:'kill',actor:'a',yaw:-Math.PI/2,distance:2.8}]} as Snapshot
+  const m=new Motion({x:-2,z:-23,yaw:0,flashlight:false,crouch:false} as Player)
+  const map=MapManager.get('hospital')!
+  clock.update(snapshot,0)
+  clock.update(snapshot,310)
+  const projected=actionTransform(clock.actors.get('a')!,m,map,[])
+  assert.ok(walkable(map,projected,[]))
+  assert.ok(projected.x< -2&&projected.x> -3)
+  assert.equal(m.x,-2)
+})

@@ -5,6 +5,7 @@ import {head} from './faces'
 import {boot,grip} from './gear'
 import {jacket,seat,thigh,shin,sleeve,forearm,stormCollar} from './clothing'
 import {bodyCycle,footTarget,limitRadius,mix,tau,type Joint,type Pose} from './gait'
+import {actionPose,localHand,type ActionFrame,type ActionPose} from './actions'
 export type {Pose} from './gait'
 
 const sides=[-1,1]
@@ -27,10 +28,23 @@ function limb(b:Painter,from:Joint,to:Joint,draw:(length:number)=>void){
   b.at(from.x,from.y,from.z,0,()=>draw(Math.hypot(x,yz)),Math.atan2(-z,-y),Math.atan2(x,yz))
 }
 
-function leg(b:Painter,s:number,phase:number,root:Joint,pose:Pose,effort:number,duck:number,free:number,slim:boolean){
+function leg(b:Painter,s:number,phase:number,root:Joint,pose:Pose,effort:number,duck:number,free:number,slim:boolean,action?:ActionPose){
   const {ankle,yaw,pitch,lift}=footTarget(s,phase,pose,effort,duck,free)
+  const fall=action?.fall??0
+  let rise=0
+  if(action&&(action.step||fall)){
+    const oldGround=pose.footHeight?.(ankle.x,ankle.z)??0
+    if(s<0){
+      rise=action.lift*action.weight
+      ankle.z-=action.step*action.weight
+    }
+    ankle.z=mix(ankle.z,-.14-(.31+.06*s)*free,fall)
+    ankle.x+=s*.064*fall
+    limitRadius(ankle,.24+.42*free)
+    ankle.y+=rise+(pose.footHeight?.(ankle.x,ankle.z)??0)-oldGround
+  }
   const bend=s*(.094+.18*duck)+pose.side*.51*effort
-  const knee=hinge(root,ankle,.434,bend,0,-1)
+  const knee=hinge(root,ankle,.434,bend+s*.29*fall,fall,-1+.58*fall)
   limitRadius(knee,.31+.34*free)
   const scale=slim?.91:1
   limb(b,root,knee,n=>{
@@ -46,10 +60,10 @@ function leg(b:Painter,s:number,phase:number,root:Joint,pose:Pose,effort:number,
     b.pad(0,-n*.045,-.067*scale,.103*scale,.129,.031,shade(denim,.84))
   })
   b.at(ankle.x,ankle.y,ankle.z,yaw,()=>boot(b,s),pitch)
-  pose.footprint?.(ankle.x,ankle.z,lift,yaw)
+  pose.footprint?.(ankle.x,ankle.z,lift+rise,yaw)
 }
 
-function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:number,lean:number,pose:Pose,duck:number,free:number,slim:boolean){
+function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:number,lean:number,pose:Pose,duck:number,free:number,slim:boolean,action?:ActionPose){
   const {run,pitch,side,forward}=pose
   const aim=s===1?pose.torch:0
   const drive=s*effort*forward*Math.sin(phase-.34)
@@ -77,6 +91,30 @@ function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:n
   elbow.y=mix(elbow.y,folded.y,reach)
   elbow.z=mix(elbow.z,folded.z,reach)
   limitRadius(elbow,.32+.207*free)
+  let gripAngle=mix(wrist*.78,lean-pitch,aim)
+  if(action){
+    const target=s<0?action.left:action.right
+    const goal=localHand(target,action.hip,action.twist,action.lean,action.roll)
+    // Limit extension before solving a two-link elbow. An interaction can
+    // be accepted from farther away than the survivor's actual arm span.
+    const dx=goal.x-shoulderPos.x,dy=goal.y-shoulderPos.y
+    const f=Math.min(1,.582/Math.hypot(dx,dy,goal.z))
+    goal.x=shoulderPos.x+dx*f
+    goal.y=shoulderPos.y+dy*f
+    goal.z*=f
+    const w=action.weight
+    hand.x=mix(hand.x,goal.x,w)
+    hand.y=mix(hand.y,goal.y,w)
+    hand.z=mix(hand.z,goal.z,w)
+    // Blend the pole direction before the solve so the arm does not
+    // shorten partway through a reach or snap when releasing the latch.
+    const joint=hinge(shoulderPos,hand,.295,
+      mix(elbow.x-shoulderPos.x,s*.18,w),mix(elbow.y-shoulderPos.y,-.25,w),mix(elbow.z,.11,w))
+    elbow.x=joint.x
+    elbow.y=joint.y
+    elbow.z=joint.z
+    gripAngle=mix(gripAngle,target.pitch+lean,w)
+  }
   const dark=shade(dye,.63),scale=slim?.91:1
   limb(b,shoulderPos,elbow,n=>{
     b.sculpt('sleeve',sleeve,0,0,0,scale,n,scale,dye)
@@ -94,29 +132,42 @@ function arm(b:Painter,s:number,shoulder:number,dye:number,phase:number,effort:n
       b.cyl(-.06*scale,-n*.806,0,.039,.005,.039,rubber,7,0,0,Math.PI/2)
     }
   })
-  b.at(hand.x,hand.y,hand.z,0,()=>grip(b,s,aim>.09),mix(wrist*.78,lean-pitch,aim))
+  b.at(hand.x,hand.y,hand.z,0,()=>grip(b,s,aim>.09),gripAngle)
 }
 
 /** All cosmetic gear is independent of the secret role. Front is local -Z. */
-export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:number,time:number,pose:Pose){
+export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:number,time:number,pose:Pose,frame?:ActionFrame){
   const id=p.avatar,dye=parseInt(p.color.slice(1),16),trim=shade(dye,.62)
   const binding=id===0?trim:id===1||id===3||id===6||id===10?webbing:accents[id]
   const slim=id%2===1
   const scale=[1,.9,1.036,.926,1.025,.947,.959,.971,1.01,.908,1.036,.935][id],shoulder=.204*scale
+  const action=frame&&actionPose(frame,pose.clearance,duck)
+  if(action&&frame?.kind==='fall')effort*=1-action.weight
   const breath=Math.sin(time*(2.04+id%4*.064)+id*2.57)
   const body=bodyCycle(stride,effort,duck,pose)
-  const {free,twist,sway,roll,pelvis,tilt,z}=body
-  const hip=body.height+.0025*breath
+  const {free,sway,tilt}=body
+  let {twist,roll,pelvis,z}=body
+  let hip=body.height+.0025*breath
   const settle=(1-effort)*Math.sin(time*1.25+id)*.009
-  const x=body.x+settle
-  const lean=body.lean+.0055*breath
+  let x=body.x+settle
+  let lean=body.lean+.0055*breath
+  if(action){
+    const w=action.weight
+    x=action.hip.x=mix(x,action.hip.x,w)
+    hip=action.hip.y=mix(hip,action.hip.y,w)
+    z=action.hip.z=mix(z,action.hip.z,w)
+    lean=action.lean=mix(lean,action.lean,w)
+    pelvis=mix(pelvis,action.twist*.43,w)
+    twist=action.twist=mix(twist,action.twist,w)
+    roll=action.roll=mix(roll,action.roll,w)
+  }
   const old=b.finish
   b.finish=6
   b.sculpt('seat',seat,x,hip,z,slim?.955:1,1,scale,denim,6,pelvis,0,tilt)
   for(const s of sides){
     const phase=(stride/tau+(s===1?.5:0))%1
     const root={x:x+s*.092,y:hip+s*.093*tilt,z:z-s*Math.sin(pelvis)*.092}
-    leg(b,s,phase<0?phase+1:phase,root,pose,effort,duck,free,slim)
+    leg(b,s,phase<0?phase+1:phase,root,pose,effort,duck,free,slim,action)
   }
   b.at(x,hip,z,twist,()=>{
     b.sculpt('shell',jacket,0,0,0,scale,1,1+.009*breath,dye,9+id)
@@ -156,7 +207,7 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
         if(id===9||id===6||id===10)b.box(s*.085*scale,.247,-.128,.124,.022,.012,piping,7,-s*.34)
       }
       const sleeves=id===4||id===7||id===10?webbing:id===6||id===9?trim:id===3||id===5?binding:dye
-      arm(b,s,shoulder,sleeves,stride,effort,lean,pose,duck,free,slim)
+      arm(b,s,shoulder,sleeves,stride,effort,lean,pose,duck,free,slim,action)
     }
     if(id===8||id===11){
       const scarf=id===8?0xb6753d:0x276565
@@ -167,7 +218,8 @@ export function survivor(b:Painter,p:Player,stride:number,effort:number,duck:num
     const lag=.004*breath+(.005+.009*pose.run)*effort*Math.sin(stride*2-1)
     b.at(0,lag,-.01,-twist*.13,()=>pack(b,id,dye),.022*sway,-.02*sway)
     // Stabilise gaze while the chest bobs, twists and leans into a step.
-    const pitch=lean-pose.pitch*.57+.009*breath-.012*Math.sin(stride*2)*effort
+    let pitch=lean-pose.pitch*.57+.009*breath-.012*Math.sin(stride*2)*effort
+    if(action)pitch=mix(pitch,Math.max(-.53,Math.min(.52,lean+action.gaze)),action.weight)
     b.at(0,.727+.012*effort*Math.cos(2*stride-.49-pose.run),-.038,-twist-.19*pose.turn+.017*breath+settle*2,
       ()=>head(b,id,dye,sway,time),pitch,-roll*.78)
   },-lean,roll)
