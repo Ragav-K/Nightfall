@@ -1,8 +1,9 @@
-import {bodyReach,canSee,distance,type MapObject,type Point} from '../shared/maps'
+import {bodyReach,canSee,canSeePlayer,distance,type MapObject,type Point} from '../shared/maps'
 import {navigate} from './navigation'
 import type {Room} from './room'
 import type {Member} from './rules'
 import {rememberSighting} from './social'
+import {glanceYaw,inView,listenForSteps} from './hearing'
 
 // A bot remembers positions, never references to players it has lost sight of.
 type Trail=Point & {id:string;until:number}
@@ -60,7 +61,9 @@ function use(room:Room,p:Member,n:Night,o:MapObject,now:number){
   }
   // Keep the rest of the route through the gate.
   if(o.kind!=='door'||o===n.goal)release(p,n)
-  pause(p,n,now,o.kind==='task'?between(1450,1800):o.kind==='door'?810:between(780,1200))
+  const reading=o.kind==='clue'||o.kind==='cctv'||type==='inspect'
+  pause(p,n,now,o.kind==='task'?between(1450,1800):o.kind==='door'?810:
+    reading?between(1250,1600):between(890,1200))
 }
 
 function available(room:Room,p:Member,o:MapObject){
@@ -132,8 +135,8 @@ function plan(room:Room,p:Member,n:Night,now:number,visible:Member[]){
 function observe(room:Room,p:Member,n:Night,now:number){
   const v=p.view,remaining=room.endsAt-now,elapsed=room.config.night*1000-remaining
   const hunting=p.role==='Mafia'&&!p.used&&elapsed>Math.min(15000,room.config.night*450)
-  const visible=room.living.filter(q=>q!==p&&!q.view.hidden&&distance(v,q.view)<10&&
-    canSee(room.map,v,q.view,room.openDoors)).sort((a,b)=>distance(v,a.view)-distance(v,b.view))
+  const visible=room.living.filter(q=>q!==p&&!q.view.hidden&&distance(v,q.view)<10&&inView(v,q.view)&&
+    canSeePlayer(room.map,v,q.view,room.openDoors)).sort((a,b)=>distance(v,a.view)-distance(v,b.view))
   for(const q of visible)rememberSighting(room,p,q,now)
   // Only Mafia know their own allies. Other bots must rely on their own notes.
   const candidates=hunting?visible.filter(q=>q.role!=='Mafia'):visible
@@ -207,6 +210,7 @@ function observe(room:Room,p:Member,n:Night,now:number){
   const door=room.map.objects.find(o=>o.kind==='door'&&available(room,p,o)&&distance(v,o)<1.15&&
     canSee(room.map,v,o,room.openDoors)&&!canSee(room.map,v,next,room.openDoors))
   if(door){use(room,p,n,door,now);return}
+  if(!n.chase&&!n.danger)listenForSteps(room,p,now)
   if(!n.chase&&visible.length){
     const detour=passingPoint(room,v,next,visible)
     if(detour)p.path.unshift(detour)
@@ -252,11 +256,16 @@ export function playNight(room:Room,p:Member,now:number){
   if(room.phase!=='night'||now<n.rest)return
   while(p.path.length&&distance(v,p.path[0])<.27)p.path.shift()
   const goal=p.path[0]
-  if(!goal){p.command=undefined;return}
+  if(!goal){
+    p.command=undefined
+    if(!n.chase&&!n.danger)v.yaw=glanceYaw(p,now,v.yaw)
+    return
+  }
   const d=distance(v,goal)
   const sprint=d>(n.chase?2.25:3.2)&&p.stamina>(v.sprint?17:49)&&(!!n.chase||!!n.danger||d>8/n.pace||room.endsAt-now<7000)
   const crouch=!sprint&&d<4&&(n.goal?.kind==='hide'||now<n.quiet)
   const speed=sprint?1:Math.min(.75+.25*n.pace,d*1.8)
-  const yaw=face(p,goal,dt*5.8)
+  const heading=face(p,goal,dt*5.8)
+  const yaw=n.chase||n.danger?heading:glanceYaw(p,now,heading)
   room.act(p,{type:'move',x:(goal.x-v.x)*speed/d,z:(goal.z-v.z)*speed/d,yaw,sprint,crouch},now)
 }

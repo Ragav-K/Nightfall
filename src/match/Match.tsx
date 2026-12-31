@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Activity, Check, Diamond, Flashlight, Ghost, KeyRound, MapPin, MessageSquare, Settings, Sun, Users,
 } from 'lucide-react'
-import { canSee, distance, MapManager, roomAt, type GameMap, type Point } from '../../shared/maps'
+import { canSee, canSeePlayer, distance, MapManager, roomAt, type GameMap, type Point } from '../../shared/maps'
 import type { Send, Snapshot } from '../../shared/types'
 import { Assignment, Dismiss, jobs, mafiaSide, PhaseClock } from './common'
 import { Chat, Meeting, Notes, Results, Roster, type SocialProps } from './Social'
@@ -80,8 +80,8 @@ function Night(props: SocialProps & Omit<MatchProps,'onLeave'> & { map: GameMap 
   const ready = able && action && state.cooldown<=0
   const tasks = map.objects.filter(o => o.kind==='task')
   const remaining = tasks.filter(o=>!state.completed.includes(o.id))
-  const near = <T extends Point,>(items:T[],range:number) => items
-    .filter(p=>distance(p,me)<=range && canSee(map,me,p,state.openDoors))
+  const near = <T extends Point,>(items:T[],range:number,visible=canSee) => items
+    .filter(p=>distance(p,me)<=range && visible(map,me,p,state.openDoors))
     .sort((a,b)=>distance(a,me)-distance(b,me))
   const nearby = near(map.objects,2.2)
   const hide = nearby.find(o=>o.kind==='hide')
@@ -89,7 +89,7 @@ function Night(props: SocialProps & Omit<MatchProps,'onLeave'> & { map: GameMap 
     !state.keys.includes(o.id) && !state.completed.includes(o.id) && !state.openDoors.includes(o.id))
   const inspect = object?.kind==='hide' && object
   const interact = !inspect && object
-  const closest = near(state.players.filter(p=>p.id!==me.id && p.alive && !p.hidden && !state.allies.includes(p.id)),3)[0]
+  const closest = near(state.players.filter(p=>p.id!==me.id && p.alive && !p.hidden && !state.allies.includes(p.id)),3,canSeePlayer)[0]
   const target = ready && !remote && closest
   const choose = (id: string) => {
     send({type:'ability',target:id})

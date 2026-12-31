@@ -78,9 +78,18 @@ class Ambience {
         this.emit(920,.19,.14,0,.12)
         this.emit(99,.24,.31,0,.28,true)
       }
-      if(cue.kind==='task'&&cue.actor===me.id){
+      if(cue.actor!==me.id)continue
+      if(cue.kind==='task'){
         for(const tap of taskPresses)this.emit(1700,.063,.16,0,tap*actionDuration.task/1000)
         this.emit(740,.17,.085,0,1.12,true)
+      }else if(cue.kind==='pickup'){
+        this.emit(2900,.12,.12,0,.32)
+        this.emit(1550,.09,.07,0,.39)
+      }else if(cue.kind==='search'){
+        this.emit(540,.36,.24,0,.16)
+        this.emit(cue.low?780:140,.21,.16,0,1)
+      }else if(cue.kind==='read'){
+        this.emit(cue.low?1900:850,cue.low?.32:.1,.096,0,.3)
       }
     }
     if(state.phase!=='night')return

@@ -105,6 +105,44 @@ test('only bodies in the opening can hurry a horizontal or vertical door',()=>{
   }
 })
 
+test('walking away releases the hands and facing without replaying or undoing a fixture',()=>{
+  const map=MapManager.get('hospital')!
+  const desk=map.props.find(p=>p.object==='oxygen')!
+  const m=new Motion({x:desk.x,z:desk.z+1.25,yaw:1,flashlight:false,crouch:false} as Player)
+  const clock=new Playback()
+  const state={now:100,cues:[{at:100,kind:'task',actor:'a',fixture:'oxygen',yaw:0}]} as Snapshot
+  clock.update(state,0)
+  clock.update(state,490)
+  const clip=clock.actors.get('a')!
+  const start=m.z
+  assert.ok(actionTransform(clip,m,map,[]).yaw<.01)
+  m.z+=.26
+  const partial=actionTransform(clip,m,map,[])
+  assert.ok(partial.yaw>.1&&partial.yaw<.9)
+  assert.ok(actionPose(clip,1,0)!.weight<.9)
+  for(const z of [start+.6,start]){
+    m.z=z
+    clock.update(state,700)
+    const pose=actionTransform(clip,m,map,[])
+    assert.equal(pose.yaw,1)
+    assert.equal(pose.advance,0)
+    assert.equal(actionPose(clip,1,0),undefined)
+    assert.equal(clock.fixtures.get('oxygen'),clip)
+  }
+})
+
+test('searching low cover crouches without hiding, and a pickup draws the hand back',()=>{
+  const pose=(kind:ActionKind,progress:number,low=false)=>actionPose({kind,progress,low},1,0)!
+  assert.ok(pose('search',.52,true).hip.y<pose('search',.52).hip.y-.2)
+  assert.ok(pose('search',.5).twist<pose('search',.7).twist)
+  assert.ok(pose('pickup',.37).left.y<pose('pickup',.7).left.y-.2)
+  assert.ok(pose('read',.5,true).gaze<pose('read',.5).gaze)
+  assert.ok(actionPose({kind:'read',progress:.5,low:true,surface:'raised'},1,0)!.left.y>1.5)
+  const pickup={kind:'pickup',progress:.37,distance:.56} as const
+  assert.ok(actionPose(pickup,.48,0)!.left.z>-.48)
+  assert.ok(actionPose({...pickup,surface:'worktop'},.48,0)!.left.z<-.55)
+})
+
 test('hands, switches and the three contact times use the same sequence',()=>{
   for(const [i,progress] of taskPresses.entries()){
     const pose=actionPose({kind:'task',progress},1,0)!

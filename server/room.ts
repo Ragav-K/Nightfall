@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { canSee, distance, MapManager, roomAt, type GameMap, type MapObject, type Point } from '../shared/maps'
+import { canSee, canSeePlayer, distance, MapManager, roomAt, type GameMap, type MapObject, type Point } from '../shared/maps'
 import { advanceMotion, separatePlayer } from '../shared/movement'
 import { characterNames } from '../shared/characters'
 import type { Action, ActionCue, Message, Phase, Settings, Snapshot } from '../shared/types'
 import { choice, clean, deal, defaults, evil, Member, profile, settings } from './rules'
 import { playNight } from './bots'
+import { inView } from './hearing'
 import { rememberAttack, socialTurn } from './social'
 
 const botNames = ['Elena','Henry','Milo','Isla','Theo','Lena','Ravi','Jude','Eli','Sora','Ivy','Cass']
@@ -38,18 +39,19 @@ export class Room {
     this.cues.set(p.id,{cue:{...cue,actor:p.id},audience})
   }
 
-  private gesture(p: Member, o: MapObject, kind:'hide'|'exit'|'door'|'task', now:number) {
+  private gesture(p: Member, o: MapObject, kind:Exclude<ActionCue['kind'],'kill'|'fall'>, now:number) {
     const dx=o.x-p.view.x, dz=o.z-p.view.z
     const model=this.map.props.find(prop=>prop.object===o.id)?.model
     const reach=Math.hypot(Math.max(0,Math.abs(dx)-(o.bounds?.w??0)/2),
       Math.max(0,Math.abs(dz)-(o.bounds?.d??0)/2))
     const audience=new Set([p.id])
-    if(kind==='door'||kind==='task'){
-      for(const q of this.living)if(near(q.view,p.view,12)&&canSee(this.map,q.view,p.view,this.openDoors))
+    // Hiding, leaving cover and searching it are private, even for an empty locker.
+    if(kind==='door'||kind==='task'||kind==='pickup'||kind==='read'){
+      for(const q of this.living)if(near(q.view,p.view,12)&&canSeePlayer(this.map,q.view,p.view,this.openDoors))
         audience.add(q.id)
     }
     this.animate(p,{kind,at:now,yaw:Math.atan2(dx,-dz),distance:reach,
-      low:model==='bed'||model==='desk'||model==='station'||model==='counter',
+      low:model==='bed'||model==='desk'||model==='station'||model==='counter'||model==='cart',
       fixture:o.id},audience)
   }
 
@@ -57,7 +59,8 @@ export class Room {
     const audience=new Set([p.id,target.id])
     for(const q of this.living){
       if(q===p||q===target||q.view.hidden||!near(q.view,p.view,10))continue
-      if(!canSee(this.map,q.view,p.view,this.openDoors)||!canSee(this.map,q.view,target.view,this.openDoors))continue
+      if(q.view.bot&&(!inView(q.view,p.view)||!inView(q.view,target.view)))continue
+      if(!canSeePlayer(this.map,q.view,p.view,this.openDoors)||!canSeePlayer(this.map,q.view,target.view,this.openDoors))continue
       audience.add(q.id)
       if(q.view.bot)rememberAttack(this,q,p,now)
     }
@@ -136,7 +139,7 @@ export class Room {
       const pending = this.phase === 'night' && p !== self && this.deaths.includes(p)
       if (pending) visible.alive = true
       if (p !== self && this.phase === 'night' && (pending || visible.hidden ||
-        !visible.alive || !canSee(this.map, self.view, visible, this.openDoors))) {
+        !visible.alive || !canSeePlayer(this.map, self.view, visible, this.openDoors))) {
         Object.assign(visible, { x:0, z:0, vx:0, vz:0, yaw:0, flashlight:false, hidden:'concealed',
           moving:false, sprint:false, crouch:false })
       }
@@ -145,8 +148,12 @@ export class Room {
     })
     const cues:ActionCue[]=[]
     if(this.phase==='night'||results)for(const {cue,audience} of this.cues.values()){
-      if(now-cue.at>1750)continue
-      if(audience.has(self.id)&&(!results||cue.kind==='kill'||cue.kind==='fall'))cues.push(cue)
+      if(now-cue.at>1750||!audience.has(self.id))continue
+      if(results&&cue.kind!=='kill'&&cue.kind!=='fall')continue
+      // A witness can finish seeing a collapse even though the server has
+      // removed the victim. Drop other gestures when the actor leaves sight.
+      if(!results&&cue.actor!==self.id&&cue.kind!=='fall'&&players.find(v=>v.id===cue.actor)?.hidden)continue
+      cues.push(cue)
     }
     return {
       cues:cues.length?cues:undefined,
@@ -396,6 +403,7 @@ export class Room {
         return
       }
       if (p.role !== 'Mafia') return 'Only Mafia can search hiding places.'
+      this.gesture(p,o,'search',now)
       if (!occupant) return 'Empty.'
       this.gesture(occupant,o,'exit',now)
       occupant.view.hidden = undefined
@@ -413,9 +421,12 @@ export class Room {
         this.openDoors.push(o.id)
         return 'Unlocked ' + o.name + '.'
       case 'key':
+        if (p.keys.has(o.id)) return 'Already taken.'
+        this.gesture(p,o,'pickup',now)
         p.keys.add(o.id)
         return 'Taken • ' + o.name
       case 'clue':
+        this.gesture(p,o,'read',now)
         if (!p.evidence.includes(o.description)) p.evidence.push(o.description)
         return o.description
       case 'passage':
@@ -437,6 +448,7 @@ export class Room {
         }
         return o.description
       case 'cctv':
+        this.gesture(p,o,'read',now)
         return this.cctv(p)
     }
   }
@@ -462,7 +474,7 @@ export class Room {
       p.note('Protecting ' + t.view.name + ' tonight.')
       return p.notes.at(-1)
     }
-    if (!near(t.view,p.view,3) || t.view.hidden || !canSee(this.map,p.view,t.view,this.openDoors)) {
+    if (!near(t.view,p.view,3) || t.view.hidden || !canSeePlayer(this.map,p.view,t.view,this.openDoors)) {
       return 'Get within three metres of a visible player.'
     }
     if (p.role === 'Mafia') {

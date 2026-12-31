@@ -18,7 +18,7 @@ export interface Message {id:string; from:string; name:string; text:string; chan
 export interface ActionCue {
   actor:string
   at:number
-  kind:'task'|'door'|'hide'|'exit'|'kill'|'fall'
+  kind:'task'|'door'|'hide'|'exit'|'kill'|'fall'|'search'|'pickup'|'read'
   yaw:number
   distance?:number
   low?:boolean

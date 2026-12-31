@@ -5,7 +5,7 @@ import {angleDelta,type Motion} from './motion'
 import {clamp} from './gait'
 
 export const impact=280
-const contact={door:.59,task:.62,hide:.56,exit:.56,kill:.8,fall:0}
+const contact={door:.59,task:.62,hide:.56,exit:.56,kill:.8,fall:0,search:.6,pickup:.56,read:.58}
 function ease(a:number,b:number,t:number){
   const f=clamp((t-a)/(b-a))
   return f*f*(3-2*f)
@@ -30,6 +30,7 @@ export interface Clip extends ActionFrame {
   alpha:number
   turn:number
   travel:number
+  origin?:Point
 }
 
 // Anchor each confirmation to a monotonic clock once. A fresh snapshot of
@@ -41,7 +42,10 @@ export class Playback {
   update(s:Snapshot,ms:number){
     this.fixtures.clear()
     for(const [actor,clip] of this.actors){
-      if(!s.cues?.some(c=>c.actor===actor&&c.at===clip.cue.at&&c.kind===clip.kind))this.actors.delete(actor)
+      if(!s.cues?.some(c=>c.actor===actor&&c.at===clip.cue.at&&c.kind===clip.kind)){
+        this.finished.set(actor,clip.cue.at)
+        this.actors.delete(actor)
+      }
     }
     for(const cue of s.cues??[]){
       const {kind,actor}=cue
@@ -77,16 +81,27 @@ export class Playback {
 // Sweep the short step into reach from the current rendered position. This
 // also covers a server correction partway through the movement.
 export function actionTransform(clip:Clip,m:Motion,map:GameMap,doors:string[]){
-  const {cue,turn,travel,kind}=clip
+  const {cue,kind}=clip
+  if(cue.fixture&&kind!=='hide'&&kind!=='exit'){
+    // Let go once the player moves away. Stopping or turning back must not
+    // restart the reach, even while the actual panel is still opening.
+    const origin=clip.origin??={x:m.x,z:m.z}
+    const moved=Math.hypot(m.x-origin.x,m.z-origin.z)
+    clip.engagement=Math.min(clip.engagement??1,1-ease(.09,.46,moved))
+    if(!clip.engagement)return {x:m.x,z:m.z,yaw:m.yaw,clearance:m.pose.clearance,advance:0}
+  }
+  const turn=clip.turn*(clip.engagement??1),travel=clip.travel*(clip.engagement??1)
   // Approach the control face, not the centre of the solid cabinet. On
   // oblique approaches the body steps sideways while the hands align.
   if(cue.fixture){
     const prop=map.props.find(o=>o.object===cue.fixture)
+    clip.surface=prop?.model==='counter'&&Math.max(prop.w,prop.d)>4?'raised':undefined
     const door=kind==='door'?map.objects.find(o=>o.id===cue.fixture)?.bounds:undefined
     const fixture=prop??door
     if(fixture){
+      const start=clip.origin??m
       const normal=prop?prop.yaw:fixture.w<fixture.d?
-        (m.x<fixture.x?-Math.PI/2:Math.PI/2):(m.z<fixture.z?Math.PI:0)
+        (start.x<fixture.x?-Math.PI/2:Math.PI/2):(start.z<fixture.z?Math.PI:0)
       const nx=Math.sin(normal),nz=Math.cos(normal)
       const front=(Math.abs(nx)>.5?fixture.w:fixture.d)*.5
       const gap=(m.x-fixture.x)*nx+(m.z-fixture.z)*nz-front
@@ -98,6 +113,9 @@ export function actionTransform(clip:Clip,m:Motion,map:GameMap,doors:string[]){
         const advance=Math.hypot(x-m.x,z-m.z)
         const room=clearance(map,{x,z},doors)
         clip.distance=gap+(contact[kind]-gap)*t
+        // Permit fingers above the tray only when aligned with the worktop.
+        // A wall or the side of the desk must still constrain the arm.
+        if(kind==='pickup'&&prop&&Math.hypot(x-tx,z-tz)<.06)clip.surface='worktop'
         // Only the local survivor can enter a hollow locker. Stop short of
         // the back panel and never cross a wall or modify gameplay coordinates.
         if((kind==='hide'||kind==='exit')&&prop&&(prop.model==='locker'||prop.model==='cupboard')&&

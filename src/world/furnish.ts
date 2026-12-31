@@ -1,6 +1,6 @@
 import type {GameMap,Prop} from '../../shared/maps'
 import {Painter} from './paint'
-import {keyDepth,keyPosition,taskPresses} from './actions'
+import {keyDepth,keyPosition,pickupLift,taskPresses} from './actions'
 
 const steel=0xb3b8b3,iron=0x56605e,black=0x202424,pale=0xeee8d4,blue=0x427573,brass=0xcb9d64
 const half=Math.PI/2
@@ -193,14 +193,15 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
       if(object?.kind==='task'){
         b.box(-.08,.962,front-.058,.47,.066,.17,black)
         b.box(-.08,1.003,front-.115,.42,.024,.027,steel)
-      }else if(object){
-        b.box(.16,.96,.014,.47,.062,.34,brass,0,.11)
-        b.box(.18,1,.026,.42,.012,.29,0xebe2c9,0,.19)
-        for(let i=0;i<5;i++)b.box(.22,1.011,-.058+.04*i,.27,.006,.013,iron)
-        if(object.kind==='key'){
-          b.cyl(.05,1.036,.048,.128,.032,.128,0xf1bb61,4)
-          b.box(.19,1.033,.048,.24,.036,.037,0xf1bb61,4)
-        }
+      }else if(object?.kind==='key'){
+        b.box(-.14,.963,front-.105,.32,.066,.21,iron)
+        b.box(-.14,1,front-.105,.30,.011,.19,black)
+      }else if(object?.kind==='clue'){
+        const raised=model==='counter'&&w>4
+        const y=raised?1.46:.96,z=front-(raised?.13:.18)
+        b.box(.08,y,z,.47,.062,.31,brass,0,.05)
+        b.box(.09,y+.04,z,.42,.012,.29,0xebe2c9,0,.09)
+        for(let i=0;i<5;i++)b.box(.1,y+.051,z-.08+.04*i,.27,.006,.013,iron)
       }
       break
     }
@@ -236,6 +237,22 @@ export function furnish(b:Painter,map:GameMap,p:Prop){
 }
 
 
+
+// Key ownership is per player. Lift it from the edge into the collecting hand.
+export function accessItem(b:Painter,front:number,badge:boolean,progress:number){
+  const lift=pickupLift(progress)
+  if(lift>=.72)return
+  b.at(-.14+.09*lift,1.021+.23*lift,front-.055+.36*lift,.25*lift,()=>{
+    if(badge){
+      b.box(0,0,0,.17,.02,.11,0xe0ebdd,4)
+      b.box(0,.012,.024,.17,.007,.03,0x398eb5)
+    }else{
+      b.cyl(-.055,0,0,.082,.028,.082,0xf1bb61,4)
+      b.box(.02,0,0,.13,.025,.023,0xf1bb61,4)
+      b.box(.069,0,.017,.024,.025,.05,0xf1bb61,4)
+    }
+  })
+}
 
 // Side hinges let the doors open around the player without changing collision.
 export function cabinetFront(b:Painter,w:number,front:number,locker:boolean,open:number){

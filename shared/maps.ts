@@ -4,7 +4,7 @@ import { hospital } from './hospital'
 /** World units are metres. Rectangles use centre coordinates, with north at -Z. */
 export interface Point { x:number; z:number }
 export interface Rect extends Point { w:number; d:number }
-/** The optional absolute top elevation lets an elevated camera clear low props. */
+/** Absolute top elevation for camera obstruction and player sight lines. */
 export interface Solid extends Rect { top?:number }
 export interface MapObject extends Point {
   id:string
@@ -60,6 +60,9 @@ export class MapManager {
   }
 }
 export function distance(a:Point,b:Point){ return Math.hypot(b.x-a.x,b.z-a.z) }
+export function hospitalElevation(x:number,z:number){
+  return Math.abs(x)<3?Math.min(0,Math.max(-2.4,(z+15)*.48)):z<-15?-2.4:0
+}
 function inside(p:Point,r:Rect,pad=0){
   return Math.abs(p.x-r.x)<=r.w*.5+pad && Math.abs(p.z-r.z)<=r.d*.5+pad
 }
@@ -184,8 +187,8 @@ export function reach(map:GameMap,from:Point,to:Point,openDoors:string[],camera=
     if(!camera&&obj.x===to.x&&obj.z===to.z)continue
     t=Math.min(t,hit(from,to,obj.bounds,pad))
   }
-  if(camera)for(const p of map.obstacles){
-    // Clip the boom segment to the vertical span of the solid before the X/Z test.
+  if(camera||(fromY!==undefined&&toY!==undefined))for(const p of map.obstacles){
+    // Clip the camera boom or sight line to the solid's vertical span before testing X/Z.
     let near=0,far=1
     if(p.top!==undefined&&fromY!==undefined&&toY!==undefined){
       const height=p.top+pad
@@ -199,4 +202,20 @@ export function reach(map:GameMap,from:Point,to:Point,openDoors:string[],camera=
 }
 export function canSee(map:GameMap,from:Point,to:Point,openDoors:string[]){
   return reach(map,from,to,openDoors)>=1
+}
+
+type Observer = Point & {crouch?:boolean}
+function eyeHeight(map:GameMap,p:Observer){
+  return (map.id==='hospital'?hospitalElevation(p.x,p.z):0)+(p.crouch?1.2:1.62)
+}
+/** Eye-to-eye visibility. Interactable fixtures keep using canSee to reach their own centres. */
+export function canSeePlayer(map:GameMap,from:Observer,to:Observer,openDoors:string[]){
+  const a=eyeHeight(map,from),b=eyeHeight(map,to)
+  if(map.id==='hospital'){
+    // The upper landing's floor and the basement ceiling frame the stair opening.
+    const north=Math.min(from.z,to.z),south=Math.max(from.z,to.z)
+    if(north<-15&&south>-15&&a+(b-a)*(-15-from.z)/(to.z-from.z)<=0)return false
+    if(north<-20&&south>-20&&a+(b-a)*(-20-from.z)/(to.z-from.z)>=1.045)return false
+  }
+  return reach(map,from,to,openDoors,false,a,b)>=1
 }

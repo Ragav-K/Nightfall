@@ -1,6 +1,7 @@
 import {clamp,mix,type Joint} from './gait'
 
-export const actionDuration={task:1450,door:800,hide:850,exit:740,kill:820,fall:1300} as const
+export const actionDuration={task:1450,door:800,hide:850,exit:740,kill:820,fall:1300,
+  search:1180,pickup:880,read:1240} as const
 export type ActionKind=keyof typeof actionDuration
 export interface ActionFrame {
   kind:ActionKind
@@ -8,6 +9,8 @@ export interface ActionFrame {
   /** Distance to the near face of the target, in metres. */
   distance?:number
   low?:boolean
+  surface?:'worktop'|'raised'
+  engagement?:number
 }
 
 type Hand=Joint & {pitch:number}
@@ -31,6 +34,8 @@ function ease(from:number,to:number,t:number){
 
 // One track drives the fingertips, contact sounds, physical buttons and lamps.
 export const taskPresses=[.31,.48,.71] as const
+export const pickupLift=(t:number)=>ease(.37,.69,t)
+export const panelSwing=(t:number)=>ease(.12,.36,t)*ease(1,.72,t)
 export const keyPosition=(i:number)=>-.21+i*.13
 export function keyDepth(index:number,t:number){
   const center=taskPresses[index]
@@ -44,9 +49,11 @@ export function actionPose(frame:ActionFrame,clearance:number,duck:number):Actio
   const entering=frame.kind==='hide'||frame.kind==='exit'
   const p=frame.kind==='exit'?1-t:t
   const falling=frame.kind==='fall'
-  const weight=entering?ease(0,.29,p):falling?ease(0,.11,p):
+  const blend=entering?ease(0,.29,p):falling?ease(0,.11,p):
     frame.kind==='task'?ease(0,.23,p)*ease(1,.79,p):
-    frame.kind==='door'?ease(0,.32,p)*ease(1,.63,p):ease(0,.19,p)*ease(1,.68,p)
+    frame.kind==='door'?ease(0,.32,p)*ease(1,.63,p):
+    frame.kind==='kill'?ease(0,.19,p)*ease(1,.68,p):ease(0,.27,p)*ease(1,.74,p)
+  const weight=blend*(frame.engagement??1)
   if(!weight)return
   const room=clamp((clearance-.45)/.52)
   const reach=Math.max(.32,Math.min(.76,(frame.distance??.7)-.058,clearance-.047))
@@ -70,6 +77,55 @@ export function actionPose(frame:ActionFrame,clearance:number,duck:number):Actio
     left.z+=(low?.11:.073)*(1-taps)
     left.pitch=(low?-.24:.25)+.18*taps
     right.y=(low?1.09:1.16)-.1*duck
+  }else if(frame.kind==='search'){
+    // Pull the handles apart, shift weight to look inside and close again.
+    // For beds and desks, brace against the edge and crouch to look underneath.
+    const pull=panelSwing(p),peek=ease(.26,.47,p)*ease(.88,.65,p)
+    const scan=2*ease(.43,.69,p)-1
+    hip.y=mix(hip.y,low?.49:.76,peek)
+    hip.x=.067*scan*peek
+    hip.z=.07*peek
+    lean=.18+(low?.61:.29)*peek*(.64+.36*room)
+    twist=.27*scan*peek
+    roll=-.087*scan*peek
+    gaze=(low?-.46:-.16)+.16*scan*peek
+    left.x=-.075-.26*pull
+    right.x=.075+.26*pull
+    left.y=low?.96-.17*peek:1.04
+    right.y=low?.96-.45*peek:1.01
+    left.z+=pull*(low?.04:.32)
+    right.z=left.z
+    left.pitch=right.pitch=.08-.31*pull
+  }else if(frame.kind==='pickup'){
+    const take=pickupLift(p)
+    hip.y-=.08*(1-take)
+    hip.x=-.045+.07*take
+    lean=.35-.26*take
+    twist=-.19+.34*take
+    gaze=-.46+.24*take
+    left.x=-.14+.09*take
+    left.y=1.045+.23*take
+    // Fingers can reach over the drawer handles at worktop height.
+    const grip=frame.surface==='worktop'?ease(.28,.37,p)*ease(.68,.46,p):0
+    left.z=-mix(reach,Math.min(.6,clearance+.09),grip)+.3*take
+    left.pitch=-.27+.94*take
+    right.y=1.06
+    right.z=-.32
+  }else if(frame.kind==='read'){
+    // Trace the lines of a document, or look up across the bank of monitors.
+    const scan=ease(.24,.66,p)-.55*ease(.67,.81,p)
+    const raised=frame.surface==='raised'
+    hip.y-=low&&!raised?.07:.022
+    hip.x=.05*scan
+    twist=.14-.28*scan
+    lean=low&&!raised?.34:.15
+    gaze=raised?-.22:low?-.51+.06*scan:.02+.16*scan
+    roll=.045-.08*scan
+    left.x=low?-.052+.24*scan:-.19
+    left.y=(raised?1.54:1.055)+.02*Math.sin(p*19)
+    left.pitch=-.21
+    right.y=raised?1.49:1.065
+    right.x=.28
   }else if(frame.kind==='door'){
     // Reach for the latch, follow the sliding panel, then draw the elbow in.
     const slide=ease(.32,.68,p)

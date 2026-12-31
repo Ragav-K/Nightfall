@@ -1,13 +1,11 @@
 import * as T from 'three'
-import type {GameMap,MapObject,Sign} from '../../shared/maps'
+import {hospitalElevation as elevation,type GameMap,type MapObject,type Sign} from '../../shared/maps'
 import {furnish} from './furnish'
 import {Painter,randomSource} from './paint'
 
 const E=Math.PI/2,N=Math.PI,W=-E
 const trim=0x263f40,enamel=0x71918a,plaster=0xc8ccb8,metal=0x6c7972
-export function elevation(x:number,z:number){
-  return Math.abs(x)<3?Math.min(0,Math.max(-2.4,(z+15)*.48)):z<-15?-2.4:0
-}
+export {elevation}
 export function signs(scene:T.Scene,b:Painter,signs:Sign[],floor=elevation){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=128*Math.ceil(signs.length/3)

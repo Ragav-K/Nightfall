@@ -330,7 +330,13 @@ test('action cues require a successful interaction and preserve the hiding locat
   assert.equal(state(c).cues,undefined)
   act(a,{type:'inspect',id:locker.id})
   assert.equal(state(b).cues?.[0].kind,'exit')
+  assert.equal(state(a).cues?.[0].kind,'search')
+  assert.equal(state(c).cues,undefined)
   tick(1800)
+  assert.equal(state(b).cues,undefined)
+  assert.equal(act(a,{type:'inspect',id:locker.id}),'Empty.')
+  assert.equal(state(a).cues?.[0].kind,'search')
+  assert.equal(state(c).cues,undefined)
   assert.equal(state(b).cues,undefined)
   Object.assign(b.view,{x:-15.5,z:20.55})
   Object.assign(c.view,{x:-14,z:20})
@@ -341,6 +347,31 @@ test('action cues require a successful interaction and preserve the hiding locat
   tick(310)
   act(b,{type:'interact',id:'uplink'})
   assert.equal(state(b).cues?.[0].at,cue.at)
+  Object.assign(c.view,{x:0,z:4})
+  assert.equal(state(c).cues,undefined)
+})
+
+test('nearby observers see the hand motion without inheriting keys, records or evidence',()=>{
+  const {players:[a,b,c],act,state,tick}=match('Mafia','Civilian','Hacker','Detective')
+  for(const [id,x,z,kind,low] of [
+    ['brass',-18.9,20,'pickup',true],['log',-5.45,18.6,'read',true],['security',-18.4,24.8,'read',false]
+  ] as const){
+    Object.assign(a.view,{x,z})
+    Object.assign(b.view,{x:x+.8,z})
+    act(a,{type:'interact',id})
+    const cue=state(b).cues?.[0]
+    assert.equal(cue?.kind,kind)
+    assert.equal(cue?.low,low)
+    assert.deepEqual(state(b).keys,[])
+    assert.deepEqual(state(b).evidence,[])
+    assert.deepEqual(state(b).notes,[])
+    tick(1800)
+  }
+  assert.deepEqual(state(a).keys,['brass'])
+  assert.equal(state(a).evidence.length,1)
+  assert.ok(state(a).notes.some(line=>line.startsWith('CCTV')))
+  act(c,{type:'ability',target:c.id})
+  assert.equal(state(c).cues,undefined)
 })
 
 test('strikes are witnessed at impact, blocked attacks never produce a collapse',()=>{

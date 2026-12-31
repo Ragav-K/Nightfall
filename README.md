@@ -39,9 +39,13 @@ Choose one of 12 survivors under **Character**. Clothing and equipment are cosme
 
 Bots look for keys, use shortcuts and choose when to sprint, hide or check a locker. They pause to operate doors and equipment. During meetings they can share a sighting, question an accusation or skip a vote when the evidence is weak. Mafia bots prefer isolated targets.
 
+Sprinting within six metres can make a bot turn to look behind it. Walls and shut doors block the sound. A bot has to see you before it can identify you. Tall furniture blocks sight, and crouching can put you below the top of a counter.
+
 Try asking **“Who saw Elena?”** or **“Milo, who did you see?”** in meeting chat. Use the names in your lobby. Bots can answer these questions from their own sightings that night. They may stay quiet if they missed the encounter or already answered.
 
-Watch who is nearby before using **Strike**. A witness within 10 metres with a clear view of both players can see the attack and report it at the meeting. Entering or leaving cover plays a private animation. No extra button presses are needed.
+Watch who is nearby before using **Strike**. A witness within 10 metres with a clear view of both players can see the attack and report it at the meeting. Hiding, leaving cover and searching a hiding place play private animations.
+
+Picking up a key, reading a clue and checking CCTV each have a distinct motion. Nearby players can see the gesture. Your inventory and notes stay private. Walking away releases your character's hands while keeping the result of an accepted action.
 
 ## Graphics on phones
 

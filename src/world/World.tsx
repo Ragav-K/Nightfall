@@ -6,7 +6,8 @@ import type {Send,Snapshot} from '../../shared/types'
 import {makeMaterial,Painter} from './paint'
 import {drawHospital,elevation,drawDoor} from './hospital'
 import {Playback,actionTransform,doorTravel} from './playback'
-import {cabinetFront,taskLights} from './furnish'
+import {accessItem,cabinetFront,taskLights} from './furnish'
+import {panelSwing} from './actions'
 import {survivor} from './survivor'
 import {InputBuffer,Motion,follow,type Control} from './motion'
 import {ChaseCamera} from './camera'
@@ -47,7 +48,7 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
   const playback=new Playback()
   const fixtures=map.props.flatMap(p=>{
     const kind=map.objects.find(o=>o.id===p.object)?.kind
-    if(kind!=='task'&&!(kind==='hide'&&(p.model==='locker'||p.model==='cupboard')))return []
+    if(kind!=='task'&&kind!=='key'&&!(kind==='hide'&&(p.model==='locker'||p.model==='cupboard')))return []
     const sideways=Math.abs(Math.sin(p.yaw))>.5
     return [{p,kind,w:sideways?p.d:p.w,front:(sideways?p.w:p.d)*.5}]
   })
@@ -223,10 +224,12 @@ function mount(root:HTMLDivElement,map:GameMap,read:()=>Props,touch:TouchInput){
       actors.at(p.x,floor(p.x,p.z),p.z,p.yaw,()=>{
         if(kind==='task'){
           taskLights(actors,p.model,front,clip?.progress??Number(s.completed.includes(p.object!)))
+        }else if(kind==='key'){
+          const mine=playback.actors.get(me.id)
+          const progress=mine?.cue.fixture===p.object&&mine?.kind==='pickup'?mine.progress:Number(s.keys.includes(p.object!))
+          accessItem(actors,front,map.id==='facility',progress)
         }else{
-          const t=clip?.progress??0
-          const open=T.MathUtils.smoothstep(t,.06,.34)*(1-T.MathUtils.smoothstep(t,.7,1))
-          cabinetFront(actors,w,front,p.model==='locker',open)
+          cabinetFront(actors,w,front,p.model==='locker',panelSwing(clip?.progress??0))
         }
       })
     }
